@@ -144,6 +144,45 @@ async function runVisionRequest({ token, model, imageBase64, whitelist }) {
   throw lastErr || new Error('hf_request_failed');
 }
 
+async function runCaptionRouterRequest({ token, model, imageBase64, whitelist }) {
+  const endpoint = `https://router.huggingface.co/hf-inference/models/${encodeURIComponent(model)}`;
+  const resp = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/octet-stream'
+    },
+    body: Buffer.from(imageBase64, 'base64')
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`hf_caption_http_${resp.status}:${errText.slice(0, 400)}`);
+  }
+
+  const data = await resp.json();
+  const textCandidates = [];
+  if (Array.isArray(data)) {
+    data.forEach((entry) => {
+      if (typeof entry?.generated_text === 'string') textCandidates.push(entry.generated_text);
+      if (typeof entry?.summary_text === 'string') textCandidates.push(entry.summary_text);
+      if (typeof entry?.label === 'string') textCandidates.push(entry.label);
+    });
+  } else if (data && typeof data === 'object') {
+    if (typeof data.generated_text === 'string') textCandidates.push(data.generated_text);
+    if (typeof data.summary_text === 'string') textCandidates.push(data.summary_text);
+    if (typeof data.label === 'string') textCandidates.push(data.label);
+  } else if (typeof data === 'string') {
+    textCandidates.push(data);
+  }
+
+  const picked = new Set();
+  textCandidates.forEach((text) => {
+    pickByTextFallback(text, whitelist).forEach((item) => picked.add(item));
+  });
+  return [...picked].sort((a, b) => a.localeCompare(b));
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
     return {
@@ -172,6 +211,9 @@ exports.handler = async (event) => {
       'Qwen/Qwen2-VL-2B-Instruct',
       'HuggingFaceTB/SmolVLM-Instruct'
     ])];
+    const captionModels = normalizeModelList(process.env.HF_CAPTION_MODELS).length
+      ? normalizeModelList(process.env.HF_CAPTION_MODELS)
+      : ['Salesforce/blip-image-captioning-base', 'nlpconnect/vit-gpt2-image-captioning'];
     const payload = JSON.parse(event.body || '{}');
     const imageBase64 = String(payload.imageBase64 || '').trim();
     const whitelist = normalizeWhitelist(payload.ingredients);
@@ -200,7 +242,26 @@ exports.handler = async (event) => {
       }
     }
     if (lastErr) {
-      throw new Error(String(lastErr?.message || 'all_models_failed'));
+      let captionErr = null;
+      for (const captionModel of captionModels) {
+        try {
+          items = await runCaptionRouterRequest({
+            token,
+            model: captionModel,
+            imageBase64,
+            whitelist
+          });
+          captionErr = null;
+          break;
+        } catch (err) {
+          captionErr = err;
+        }
+      }
+      if (captionErr) {
+        throw new Error(
+          `vision=${String(lastErr?.message || 'unknown')};caption=${String(captionErr?.message || 'unknown')}`
+        );
+      }
     }
 
     return {
