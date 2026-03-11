@@ -1729,8 +1729,15 @@ function renderFridgeInventory() {
     scanPhotoButton.disabled = true;
     setScanStatus(t('scan_running'));
     try {
-      const base64 = await readImageAsOptimizedBase64(file);
-      const items = await detectFridgeItemsWithVisionAPI(base64);
+      const fastBase64 = await readImageAsOptimizedBase64(file);
+      let items = await detectFridgeItemsWithVisionAPI(fastBase64);
+      // If fast/compressed scan finds nothing, retry once with original-quality image.
+      if (!items.length) {
+        const fullBase64 = await readFileAsBase64(file);
+        if (fullBase64 && fullBase64 !== fastBase64) {
+          items = await detectFridgeItemsWithVisionAPI(fullBase64);
+        }
+      }
       detectedItems = items;
       renderDetectedItems();
       if (!items.length) {
