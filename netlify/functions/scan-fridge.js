@@ -58,15 +58,123 @@ function normalizeModelList(value) {
   )];
 }
 
+const INGREDIENT_ALIAS = {
+  eggs: 'egg',
+  tomatoes: 'tomato',
+  potatoes: 'potato',
+  peppers: 'green pepper',
+  'bell pepper': 'green pepper',
+  'bell peppers': 'green pepper',
+  capsicum: 'green pepper',
+  cucumbers: 'cucumber',
+  mushrooms: 'mushroom',
+  carrots: 'carrot',
+  cheeses: 'cheese',
+  scallion: 'green onion',
+  scallions: 'green onion',
+  'spring onion': 'green onion',
+  'spring onions': 'green onion',
+  'bok choi': 'bok choy',
+  'pork rib': 'pork ribs',
+  'pork ribs': 'pork ribs',
+  garlics: 'garlic',
+  'ground beef': 'beef',
+  'beef briskets': 'beef brisket',
+  fishes: 'fish',
+  'chicken wing': 'chicken wings',
+  'chicken wings': 'chicken wings',
+  'green beans': 'green beans',
+  'green bean': 'green beans',
+  'napa cabbages': 'napa cabbage',
+  'napa cabbage': 'napa cabbage',
+  tofu: 'tofu',
+  'ground pork': 'ground pork',
+  ginger: 'ginger',
+  rice: 'rice',
+  chicken: 'chicken',
+  onion: 'onion',
+  milk: 'milk',
+  spinach: 'spinach',
+  eggplant: 'eggplant',
+  lamb: 'lamb',
+  pork: 'pork',
+  beef: 'beef',
+  fish: 'fish',
+  tomato: 'tomato',
+  egg: 'egg',
+  potato: 'potato',
+  cucumber: 'cucumber',
+  mushroom: 'mushroom',
+  carrot: 'carrot',
+  cheese: 'cheese',
+  'green onion': 'green onion',
+  'green pepper': 'green pepper',
+  'bok choy': 'bok choy',
+  'beef brisket': 'beef brisket',
+  'pork ribs': 'pork ribs',
+  '\u9e21\u86cb': 'egg',
+  '\u756a\u8304': 'tomato',
+  '\u897f\u7ea2\u67ff': 'tomato',
+  '\u571f\u8c46': 'potato',
+  '\u9752\u6912': 'green pepper',
+  '\u9ec4\u74dc': 'cucumber',
+  '\u9999\u83c7': 'mushroom',
+  '\u80e1\u841d\u535c': 'carrot',
+  '\u6d0b\u8471': 'onion',
+  '\u7c73\u996d': 'rice',
+  '\u725b\u5976': 'milk',
+  '\u5927\u849c': 'garlic',
+  '\u59dc': 'ginger',
+  '\u8461': 'green onion',
+  '\u8c46\u8150': 'tofu',
+  '\u9c7c': 'fish',
+  '\u6392\u9aa8': 'pork ribs',
+  '\u7f8a\u8089': 'lamb',
+  '\u725b\u8089': 'beef',
+  '\u725b\u8169': 'beef brisket',
+  '\u9e21\u7fc5': 'chicken wings',
+  '\u5c0f\u767d\u83dc': 'bok choy',
+  '\u767d\u83dc': 'napa cabbage',
+  '\u83e0\u83dc': 'spinach',
+  '\u8304\u5b50': 'eggplant',
+  '\u56db\u5b63\u8c46': 'green beans',
+  '\u732a\u8089': 'pork',
+  '\u732a\u8089\u672b': 'ground pork'
+};
+
+function normalizeText(input) {
+  return String(input || '')
+    .toLowerCase()
+    .replace(/[_/\\]+/g, ' ')
+    .replace(/[.,;:!?()[\]{}"'`~@#$%^&*+=<>|-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeIngredientLabel(raw, whitelistSet) {
+  const text = normalizeText(raw);
+  if (!text) return '';
+  if (whitelistSet.has(text)) return text;
+  if (INGREDIENT_ALIAS[text] && whitelistSet.has(INGREDIENT_ALIAS[text])) return INGREDIENT_ALIAS[text];
+
+  const singular = text.endsWith('es')
+    ? text.slice(0, -2)
+    : (text.endsWith('s') ? text.slice(0, -1) : text);
+  if (whitelistSet.has(singular)) return singular;
+  if (INGREDIENT_ALIAS[singular] && whitelistSet.has(INGREDIENT_ALIAS[singular])) return INGREDIENT_ALIAS[singular];
+  return '';
+}
+
 function pickFromRawItems(rawItems, whitelist) {
   const picked = new Set();
+  const whitelistSet = new Set(whitelist);
   rawItems.forEach((item) => {
     const label =
       typeof item === 'string'
         ? item
         : (item && typeof item === 'object' ? (item.ingredient || item.name || item.item || item.label || '') : '');
-    const normalized = String(label || '').trim().toLowerCase();
-    if (!normalized || !whitelist.includes(normalized)) return;
+    const normalized = normalizeIngredientLabel(label, whitelistSet);
+    if (!normalized) return;
     picked.add(normalized);
   });
   return picked;
@@ -74,13 +182,19 @@ function pickFromRawItems(rawItems, whitelist) {
 
 function pickByTextFallback(text, whitelist) {
   const picked = new Set();
-  const normalizedText = String(text || '').toLowerCase();
+  const normalizedText = normalizeText(text);
   if (!normalizedText) return picked;
-  const candidates = [...whitelist].sort((a, b) => b.length - a.length);
-  candidates.forEach((candidate) => {
+  const whitelistSet = new Set(whitelist);
+  const aliasTerms = Object.keys(INGREDIENT_ALIAS);
+  const candidates = [...new Set([...whitelist, ...aliasTerms])].sort((a, b) => b.length - a.length);
+  candidates.forEach((candidateRaw) => {
+    const candidate = normalizeText(candidateRaw);
+    if (!candidate) return;
     const escaped = candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`, 'i');
-    if (regex.test(normalizedText)) picked.add(candidate);
+    if (!regex.test(normalizedText)) return;
+    const canonical = normalizeIngredientLabel(candidate, whitelistSet);
+    if (canonical) picked.add(canonical);
   });
   return picked;
 }
