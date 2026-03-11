@@ -165,6 +165,14 @@ function normalizeIngredientLabel(raw, whitelistSet) {
   return '';
 }
 
+function chunkArray(list, size) {
+  const chunks = [];
+  for (let i = 0; i < list.length; i += size) {
+    chunks.push(list.slice(i, i + size));
+  }
+  return chunks;
+}
+
 function pickFromRawItems(rawItems, whitelist) {
   const picked = new Set();
   const whitelistSet = new Set(whitelist);
@@ -360,6 +368,70 @@ async function runImageClassificationRouterRequest({ token, model, imageBase64, 
   return [...picked].sort((a, b) => a.localeCompare(b));
 }
 
+async function runChecklistVisionRequest({ token, model, imageBase64, whitelist }) {
+  const endpoint = 'https://router.huggingface.co/v1/chat/completions';
+  const whitelistSet = new Set(whitelist);
+  const groups = chunkArray(whitelist, 8);
+  const all = new Set();
+
+  for (const group of groups) {
+    const prompt =
+      `From this ingredient list only: ${group.join(', ')}. ` +
+      `Which items are clearly visible in the fridge image? ` +
+      `Return strict JSON only: {"items":["name"]}. If none, return {"items":[]}.`;
+    const body = {
+      model,
+      temperature: 0,
+      max_tokens: 80,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageBase64}` } }
+          ]
+        }
+      ]
+    };
+
+    const resp = await fetchWithRetries(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'x-wait-for-model': 'true'
+      },
+      body: JSON.stringify(body)
+    }, { attempts: 2, baseDelayMs: 600 });
+
+    if (!resp.ok) {
+      const errText = await resp.text();
+      throw new Error(`hf_checklist_http_${resp.status}:${errText.slice(0, 280)}`);
+    }
+
+    const data = await resp.json();
+    const contentText = pickContentText(data);
+    let parsed = null;
+    try {
+      parsed = JSON.parse(contentText);
+    } catch {
+      parsed = extractJsonObject(contentText);
+    }
+    const rawItems = fromParsedObject(parsed);
+    const picked = pickFromRawItems(rawItems, whitelist);
+    if (!picked.size && contentText) {
+      pickByTextFallback(contentText, whitelist).forEach((item) => picked.add(item));
+    }
+    picked.forEach((label) => {
+      const normalized = normalizeIngredientLabel(label, whitelistSet);
+      if (normalized) all.add(normalized);
+    });
+  }
+
+  return [...all].sort((a, b) => a.localeCompare(b));
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
     return {
@@ -458,6 +530,28 @@ exports.handler = async (event) => {
             `vision=${String(lastErr?.message || 'unknown')};caption=${String(captionErr?.message || 'unknown')};classification=${String(clsErr?.message || 'unknown')}`
           );
         }
+      }
+    }
+
+    if (!items.length) {
+      let checklistErr = null;
+      const checklistModels = modelCandidates.slice(0, 2);
+      for (const checklistModel of checklistModels) {
+        try {
+          items = await runChecklistVisionRequest({
+            token,
+            model: checklistModel,
+            imageBase64,
+            whitelist
+          });
+          checklistErr = null;
+          if (items.length) break;
+        } catch (err) {
+          checklistErr = err;
+        }
+      }
+      if (checklistErr && !items.length) {
+        // Keep successful empty detection semantics if checklist also cannot improve.
       }
     }
 
