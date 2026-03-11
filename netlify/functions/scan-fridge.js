@@ -98,10 +98,7 @@ async function runVisionRequest({ token, model, imageBase64, whitelist }) {
     ]
   };
 
-  const endpoints = [
-    'https://router.huggingface.co/v1/chat/completions',
-    'https://api-inference.huggingface.co/v1/chat/completions'
-  ];
+  const endpoints = ['https://router.huggingface.co/v1/chat/completions'];
 
   let lastErr = null;
   for (const endpoint of endpoints) {
@@ -137,47 +134,6 @@ async function runVisionRequest({ token, model, imageBase64, whitelist }) {
   throw lastErr || new Error('hf_request_failed');
 }
 
-async function runCaptionFallbackRequest({ token, model, imageBase64, whitelist }) {
-  const resp = await fetch(`https://api-inference.huggingface.co/models/${encodeURIComponent(model)}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/octet-stream'
-    },
-    body: Buffer.from(imageBase64, 'base64')
-  });
-
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`hf_caption_http_${resp.status}:${errText.slice(0, 400)}`);
-  }
-
-  const data = await resp.json();
-  const textCandidates = [];
-
-  if (Array.isArray(data)) {
-    data.forEach((entry) => {
-      if (typeof entry?.generated_text === 'string') textCandidates.push(entry.generated_text);
-      if (typeof entry?.summary_text === 'string') textCandidates.push(entry.summary_text);
-      if (typeof entry?.label === 'string') textCandidates.push(entry.label);
-    });
-  } else if (data && typeof data === 'object') {
-    if (typeof data.generated_text === 'string') textCandidates.push(data.generated_text);
-    if (typeof data.summary_text === 'string') textCandidates.push(data.summary_text);
-    if (typeof data.label === 'string') textCandidates.push(data.label);
-  } else if (typeof data === 'string') {
-    textCandidates.push(data);
-  }
-
-  let picked = new Set();
-  textCandidates.forEach((text) => {
-    const fromText = pickByTextFallback(text, whitelist);
-    fromText.forEach((item) => picked.add(item));
-  });
-
-  return [...picked].sort((a, b) => a.localeCompare(b));
-}
-
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
     return {
@@ -196,8 +152,8 @@ exports.handler = async (event) => {
     }
 
     const model = process.env.HF_VISION_MODEL || 'Qwen/Qwen2.5-VL-3B-Instruct';
-    const captionFallbackModel =
-      process.env.HF_VISION_CAPTION_MODEL || 'Salesforce/blip-image-captioning-base';
+    const fallbackModel =
+      process.env.HF_VISION_FALLBACK_MODEL || 'meta-llama/Llama-3.2-11B-Vision-Instruct';
     const payload = JSON.parse(event.body || '{}');
     const imageBase64 = String(payload.imageBase64 || '').trim();
     const whitelist = normalizeWhitelist(payload.ingredients);
@@ -214,9 +170,9 @@ exports.handler = async (event) => {
       items = await runVisionRequest({ token, model, imageBase64, whitelist });
     } catch (primaryErr) {
       try {
-        items = await runCaptionFallbackRequest({
+        items = await runVisionRequest({
           token,
-          model: captionFallbackModel,
+          model: fallbackModel,
           imageBase64,
           whitelist
         });
