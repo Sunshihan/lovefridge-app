@@ -48,6 +48,16 @@ function normalizeWhitelist(ingredients) {
   )];
 }
 
+function normalizeModelList(value) {
+  if (!value) return [];
+  return [...new Set(
+    String(value)
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+  )];
+}
+
 function pickFromRawItems(rawItems, whitelist) {
   const picked = new Set();
   rawItems.forEach((item) => {
@@ -154,6 +164,14 @@ exports.handler = async (event) => {
     const model = process.env.HF_VISION_MODEL || 'Qwen/Qwen2.5-VL-3B-Instruct';
     const fallbackModel =
       process.env.HF_VISION_FALLBACK_MODEL || 'meta-llama/Llama-3.2-11B-Vision-Instruct';
+    const configuredModels = normalizeModelList(process.env.HF_VISION_MODELS);
+    const modelCandidates = [...new Set([
+      ...configuredModels,
+      model,
+      fallbackModel,
+      'Qwen/Qwen2-VL-2B-Instruct',
+      'HuggingFaceTB/SmolVLM-Instruct'
+    ])];
     const payload = JSON.parse(event.body || '{}');
     const imageBase64 = String(payload.imageBase64 || '').trim();
     const whitelist = normalizeWhitelist(payload.ingredients);
@@ -166,21 +184,23 @@ exports.handler = async (event) => {
     }
 
     let items = [];
-    try {
-      items = await runVisionRequest({ token, model, imageBase64, whitelist });
-    } catch (primaryErr) {
+    let lastErr = null;
+    for (const candidateModel of modelCandidates) {
       try {
         items = await runVisionRequest({
           token,
-          model: fallbackModel,
+          model: candidateModel,
           imageBase64,
           whitelist
         });
-      } catch (fallbackErr) {
-        throw new Error(
-          `primary=${String(primaryErr?.message || 'unknown')};fallback=${String(fallbackErr?.message || 'unknown')}`
-        );
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
       }
+    }
+    if (lastErr) {
+      throw new Error(String(lastErr?.message || 'all_models_failed'));
     }
 
     return {
