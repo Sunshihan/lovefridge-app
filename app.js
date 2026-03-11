@@ -931,27 +931,54 @@ function extractJsonObject(text) {
 }
 
 async function detectFridgeItemsWithVisionAPI(imageBase64) {
-  const resp = await fetch('/.netlify/functions/scan-fridge', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      imageBase64,
-      ingredients: COMMON_INGREDIENTS
-    })
+  const payloadBody = JSON.stringify({
+    imageBase64,
+    ingredients: COMMON_INGREDIENTS
   });
-  if (!resp.ok) {
+  const endpoints = ['/.netlify/functions/scan-fridge'];
+  if (window?.location?.origin) {
+    endpoints.push(`${window.location.origin}/.netlify/functions/scan-fridge`);
+  }
+
+  let lastStatus = 0;
+  let lastErrCode = '';
+  let data = null;
+
+  for (const endpoint of endpoints) {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payloadBody
+    });
+
+    if (resp.ok) {
+      data = await resp.json();
+      break;
+    }
+
+    lastStatus = resp.status;
     let errCode = '';
     try {
-      const payload = await resp.json();
-      errCode = String(payload?.error || '');
+      const errorPayload = await resp.json();
+      errCode = String(errorPayload?.error || '');
     } catch {
       errCode = '';
     }
-    if (resp.status === 404) throw new Error('scan_functions_missing');
+    lastErrCode = errCode;
+
+    // Try next endpoint when function path routing is quirky.
+    if (resp.status === 404) continue;
+
     if (errCode === 'missing_huggingface_api_token') throw new Error('scan_missing_hf_token');
     throw new Error(`scan_http_${resp.status}`);
   }
-  const data = await resp.json();
+
+  if (!data) {
+    if (lastStatus === 404) throw new Error('scan_functions_missing');
+    if (lastErrCode === 'missing_huggingface_api_token') throw new Error('scan_missing_hf_token');
+    throw new Error(`scan_http_${lastStatus || 0}`);
+  }
+
   const rawItems = Array.isArray(data?.items) ? data.items : [];
   const picked = new Set();
   rawItems.forEach((item) => {
