@@ -322,6 +322,10 @@ const I18N = {
     scan_error: 'Scan failed. Please check deployment env and try again.',
     scan_error_functions_missing: 'Scan is unavailable in static preview. Deploy with Netlify Functions.',
     scan_error_missing_token: 'Scan is not configured: missing HUGGINGFACE_API_TOKEN.',
+    scan_error_invalid_token: 'Scan auth failed: invalid Hugging Face token.',
+    scan_error_rate_limit: 'Scan is temporarily rate-limited. Please try again soon.',
+    scan_error_model_unavailable: 'Scan model is unavailable right now. Please retry later.',
+    scan_error_detail_prefix: 'Scan failed:',
     scan_added: 'Added detected items to inventory.'
   },
   zh: {
@@ -381,6 +385,10 @@ const I18N = {
     scan_error: '识别失败，请检查部署环境后重试。',
     scan_error_functions_missing: '当前为静态预览，无法扫描。请使用 Netlify Functions 部署。',
     scan_error_missing_token: '扫描未配置：缺少 HUGGINGFACE_API_TOKEN。',
+    scan_error_invalid_token: '扫描鉴权失败：Hugging Face Token 无效。',
+    scan_error_rate_limit: '扫描请求过多，请稍后重试。',
+    scan_error_model_unavailable: '扫描模型暂不可用，请稍后再试。',
+    scan_error_detail_prefix: '扫描失败：',
     scan_added: '已将识别食材加入库存。'
   }
 };
@@ -942,6 +950,7 @@ async function detectFridgeItemsWithVisionAPI(imageBase64) {
 
   let lastStatus = 0;
   let lastErrCode = '';
+  let lastDetails = '';
   let data = null;
 
   for (const endpoint of endpoints) {
@@ -961,8 +970,10 @@ async function detectFridgeItemsWithVisionAPI(imageBase64) {
     try {
       const errorPayload = await resp.json();
       errCode = String(errorPayload?.error || '');
+      lastDetails = String(errorPayload?.details || '');
     } catch {
       errCode = '';
+      lastDetails = '';
     }
     lastErrCode = errCode;
 
@@ -970,12 +981,14 @@ async function detectFridgeItemsWithVisionAPI(imageBase64) {
     if (resp.status === 404) continue;
 
     if (errCode === 'missing_huggingface_api_token') throw new Error('scan_missing_hf_token');
+    if (errCode || lastDetails) throw new Error(`scan_backend_${errCode}__${lastDetails}`);
     throw new Error(`scan_http_${resp.status}`);
   }
 
   if (!data) {
     if (lastStatus === 404) throw new Error('scan_functions_missing');
     if (lastErrCode === 'missing_huggingface_api_token') throw new Error('scan_missing_hf_token');
+    if (lastErrCode || lastDetails) throw new Error(`scan_backend_${lastErrCode}__${lastDetails}`);
     throw new Error(`scan_http_${lastStatus || 0}`);
   }
 
@@ -1601,6 +1614,20 @@ function renderFridgeInventory() {
     const code = String(error?.message || '');
     if (code === 'scan_functions_missing') return t('scan_error_functions_missing');
     if (code === 'scan_missing_hf_token') return t('scan_error_missing_token');
+    if (code.startsWith('scan_backend_')) {
+      const details = code.split('__')[1] || '';
+      const normalized = details.toLowerCase();
+      if (normalized.includes('401') || normalized.includes('403') || normalized.includes('unauthorized')) {
+        return t('scan_error_invalid_token');
+      }
+      if (normalized.includes('429') || normalized.includes('rate') || normalized.includes('quota')) {
+        return t('scan_error_rate_limit');
+      }
+      if (normalized.includes('503') || normalized.includes('loading') || normalized.includes('model')) {
+        return t('scan_error_model_unavailable');
+      }
+      if (details) return `${t('scan_error_detail_prefix')} ${details.slice(0, 180)}`;
+    }
     return t('scan_error');
   }
 
