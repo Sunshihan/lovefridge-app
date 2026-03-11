@@ -212,6 +212,40 @@ async function runCaptionRouterRequest({ token, model, imageBase64, whitelist })
   return [...picked].sort((a, b) => a.localeCompare(b));
 }
 
+async function runImageClassificationRouterRequest({ token, model, imageBase64, whitelist }) {
+  const endpoint = `https://router.huggingface.co/hf-inference/models/${encodeURIComponent(model)}`;
+  const resp = await fetchWithRetries(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/octet-stream',
+      'x-wait-for-model': 'true'
+    },
+    body: Buffer.from(imageBase64, 'base64')
+  }, { attempts: 3, baseDelayMs: 800 });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`hf_cls_http_${resp.status}:${errText.slice(0, 400)}`);
+  }
+
+  const data = await resp.json();
+  const textCandidates = [];
+  if (Array.isArray(data)) {
+    data.forEach((entry) => {
+      if (typeof entry?.label === 'string') textCandidates.push(entry.label);
+    });
+  } else if (data && typeof data === 'object' && typeof data.label === 'string') {
+    textCandidates.push(data.label);
+  }
+
+  const picked = new Set();
+  textCandidates.forEach((text) => {
+    pickByTextFallback(text, whitelist).forEach((item) => picked.add(item));
+  });
+  return [...picked].sort((a, b) => a.localeCompare(b));
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
     return {
@@ -243,6 +277,9 @@ exports.handler = async (event) => {
     const captionModels = normalizeModelList(process.env.HF_CAPTION_MODELS).length
       ? normalizeModelList(process.env.HF_CAPTION_MODELS)
       : ['Salesforce/blip-image-captioning-base', 'nlpconnect/vit-gpt2-image-captioning'];
+    const classifierModels = normalizeModelList(process.env.HF_IMAGE_CLASSIFIER_MODELS).length
+      ? normalizeModelList(process.env.HF_IMAGE_CLASSIFIER_MODELS)
+      : ['google/vit-base-patch16-224', 'microsoft/resnet-50'];
     const payload = JSON.parse(event.body || '{}');
     const imageBase64 = String(payload.imageBase64 || '').trim();
     const whitelist = normalizeWhitelist(payload.ingredients);
@@ -287,9 +324,26 @@ exports.handler = async (event) => {
         }
       }
       if (captionErr) {
-        throw new Error(
-          `vision=${String(lastErr?.message || 'unknown')};caption=${String(captionErr?.message || 'unknown')}`
-        );
+        let clsErr = null;
+        for (const classifierModel of classifierModels) {
+          try {
+            items = await runImageClassificationRouterRequest({
+              token,
+              model: classifierModel,
+              imageBase64,
+              whitelist
+            });
+            clsErr = null;
+            break;
+          } catch (err) {
+            clsErr = err;
+          }
+        }
+        if (clsErr) {
+          throw new Error(
+            `vision=${String(lastErr?.message || 'unknown')};caption=${String(captionErr?.message || 'unknown')};classification=${String(clsErr?.message || 'unknown')}`
+          );
+        }
       }
     }
 
