@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mom's Fridge</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css?v=20260311a" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section id="screen" class="screen" aria-live="polite"></section>
+    </main>
+
+    <template id="promise-template">
+      <div class="hero">
+        <img class="hero-logo-image" src="./assets/landing-logo.png" alt="Mom's Fridge logo" />
+        <div class="hero-illustration-wrap">
+          <img class="hero-illustration" src="./assets/love-fridge.png" alt="Cute fridge illustration" />
+        </div>
+        <h1 class="hero-title">
+          <span class="hero-title-line">Know What to Cook</span>
+          <span class="hero-title-line">&amp; What to Buy</span>
+        </h1>
+        <button data-action="start" class="btn btn-primary btn-onboarding">Get Started</button>
+      </div>
+    </template>
+
+    <template id="dishes-template">
+      <div>
+        <div class="top-row">
+          <button data-action="back" class="btn btn-back btn-icon-only" type="button" aria-label="Back" title="Back">←</button>
+          <div class="brand-right">
+            <img class="top-brand-wordmark" src="./assets/landing-logo.png" alt="Love Fridge logo" />
+            <img class="top-brand-icon" src="./assets/moms-fridge-top-icon-cutout.png" alt="Fridge icon" />
+          </div>
+        </div>
+        <p class="step">Step 1 of 2</p>
+        <h2>🥘 Home Dish Library</h2>
+        <div class="card dish-library-card">
+          <ul id="dish-list" class="list checklist"></ul>
+          <div class="dish-add-footer">
+            <button data-action="toggle-dish-builder" class="btn btn-secondary btn-mini" type="button">Add</button>
+          </div>
+        </div>
+        <div id="dish-builder" class="card dish-builder-card" hidden>
+          <h3>Add Dish</h3>
+          <div class="dish-builder-grid">
+            <input id="dish-name-input" class="text-input" type="text" placeholder="Dish name" />
+            <div class="dish-ingredient-add-row">
+              <div id="dish-ingredient-picker" class="ingredient-multi-list"></div>
+              <button data-action="add-dish-ingredient" class="btn btn-ghost btn-mini" type="button">Add</button>
+            </div>
+            <ul id="dish-ingredient-list" class="list checklist"></ul>
+          </div>
+          <div class="dish-builder-actions">
+            <button data-action="save-dish" class="btn btn-secondary btn-mini" type="button">Save dish</button>
+            <button data-action="cancel-dish" class="btn btn-ghost btn-mini" type="button">Cancel</button>
+          </div>
+        </div>
+        <button data-action="to-fridge" class="btn btn-primary btn-onboarding" disabled>Save and Next</button>
+      </div>
+    </template>
+
+    <template id="fridge-template">
+      <div>
+        <div class="top-row">
+          <button data-action="back" class="btn btn-back btn-icon-only" type="button" aria-label="Back" title="Back">←</button>
+          <div class="brand-right">
+            <img class="top-brand-wordmark" src="./assets/landing-logo.png" alt="Love Fridge logo" />
+            <img class="top-brand-icon" src="./assets/moms-fridge-top-icon-cutout.png" alt="Fridge icon" />
+          </div>
+        </div>
+        <p class="step">Step 2 of 2</p>
+        <h2><img class="title-fridge-icon" src="./assets/moms-fridge-top-icon-cutout.png" alt="" /> Fridge Inventory</h2>
+        <div class="card onboarding-inventory-card">
+          <ul id="fridge-current-list" class="list checklist"></ul>
+          <div class="scan-card">
+            <div class="scan-actions">
+              <input id="fridge-photo-input" type="file" accept="image/*" hidden />
+              <button data-action="pick-fridge-photo" class="btn btn-ghost btn-mini" type="button">Upload fridge photo</button>
+              <button data-action="scan-fridge-photo" class="btn btn-secondary btn-mini" type="button" disabled>Scan</button>
+            </div>
+            <p id="scan-status" class="support scan-status" hidden></p>
+            <ul id="scan-detected-list" class="list checklist" hidden></ul>
+            <button data-action="add-detected-items" class="btn btn-secondary btn-mini" type="button" hidden>Add detected items</button>
+            <button data-action="cancel-detected-items" class="btn btn-ghost btn-mini" type="button" hidden>Cancel</button>
+          </div>
+          <div class="fridge-add-footer">
+            <button data-action="toggle-add-ingredient-onboarding" class="btn btn-secondary btn-mini" type="button">Add</button>
+            <div id="ingredient-picker-wrap-onboarding" class="fridge-add-row" hidden>
+              <div id="add-ingredient-picker-onboarding" class="ingredient-multi-list"></div>
+            </div>
+          </div>
+        </div>
+        <div class="actions-row fridge-onboarding-row">
+          <button data-action="to-home" class="btn btn-primary btn-onboarding">Save and Next</button>
+        </div>
+      </div>
+    </template>
+
+    <template id="home-template">
+      <div>
+        <div class="top-row home-top-row">
+          <button
+            data-action="start-over"
+            class="btn btn-back btn-icon-only"
+            type="button"
+            aria-label="Start over"
+            title="Start over"
+          >
+            ↺
+          </button>
+          <div class="date-wrap">
+            <button data-action="toggle-date" class="btn btn-date" id="date-display" type="button"></button>
+            <div id="date-picker" class="date-picker" hidden></div>
+          </div>
+          <div class="brand-right">
+            <img class="top-brand-wordmark" src="./assets/landing-logo.png" alt="Love Fridge logo" />
+            <img class="top-brand-icon" src="./assets/moms-fridge-top-icon-cutout.png" alt="Fridge icon" />
+          </div>
+        </div>
+        <h2 id="home-title"><span class="title-emoji-icon" aria-hidden="true">🍳</span> What to cook</h2>
+        <div class="recommend-settings">
+          <label for="recommendation-count">Number of dishes for the day</label>
+          <select id="recommendation-count" class="input-select compact-select">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+          </select>
+        </div>
+
+        <div class="actions-row" id="home-actions">
+          <button data-action="recommend" class="btn btn-primary btn-onboarding">Inspire me</button>
+          <button data-action="another" class="btn btn-ghost btn-onboarding">Suggest another</button>
+        </div>
+        <p id="cook-done-message" class="support" hidden>🎉 You're all set for today, enjoy cooking !</p>
+
+        <div class="card recommendation-card" id="recommendation-card" hidden>
+          <button data-action="toggle-recommendation-card" class="section-toggle" type="button">
+            <span>🍲 Recommended dishes</span>
+            <span id="recommendation-toggle-icon">▾</span>
+          </button>
+          <div id="recommendation-details" hidden>
+            <h3 id="recommended-dish"></h3>
+            <p id="match-score" class="support"></p>
+            <ul id="recommendation-list" class="list checklist"></ul>
+            <div class="columns">
+              <div>
+                <h3>✅ You have</h3>
+                <ul id="have-list" class="list"></ul>
+              </div>
+              <div>
+                <h3>🛒 Missing ingredients</h3>
+                <ul id="missing-list" class="list"></ul>
+              </div>
+            </div>
+            <div class="actions-row">
+              <button data-action="add-missing-all" class="btn btn-secondary btn-onboarding" type="button">
+                Add missing to shopping list
+              </button>
+              <button data-action="cook-selected" class="btn btn-primary btn-onboarding" type="button">Cook this</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="fridge-card">
+          <button data-action="toggle-fridge-card" class="section-toggle" type="button">
+            <span><img class="inline-fridge-icon" src="./assets/moms-fridge-top-icon-cutout.png" alt="" /> Fridge inventory</span>
+            <span id="fridge-toggle-icon">▾</span>
+          </button>
+          <div id="fridge-details" hidden>
+            <ul id="fridge-list" class="list checklist"></ul>
+            <div class="fridge-add-footer">
+              <button data-action="toggle-add-ingredient" class="btn btn-secondary btn-mini" type="button">Add</button>
+              <div id="ingredient-picker-wrap" class="fridge-add-row" hidden>
+                <div id="add-ingredient-picker" class="ingredient-multi-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card shopping-card">
+          <button data-action="toggle-shopping-card" class="section-toggle" type="button">
+            <span>🛍️ Shopping list</span>
+            <span id="shopping-toggle-icon">▾</span>
+          </button>
+          <p id="shopping-hint" class="support shopping-hint" hidden></p>
+          <div id="shopping-details" hidden>
+            <p class="support">Mark bought to move item into your fridge.</p>
+            <ul id="shopping-list" class="list checklist"></ul>
+            <div class="shopping-add-footer">
+              <button data-action="toggle-add-shopping-item" class="btn btn-secondary btn-mini" type="button">Add</button>
+              <div id="shopping-picker-wrap" class="fridge-add-row" hidden>
+                <div id="add-shopping-picker" class="ingredient-multi-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <script type="module" src="./app.js?v=20260311a"></script>
+  </body>
+</html>
