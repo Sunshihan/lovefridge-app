@@ -85,6 +85,33 @@ function pickByTextFallback(text, whitelist) {
   return picked;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithRetries(url, options, { attempts = 3, baseDelayMs = 700 } = {}) {
+  let lastResp = null;
+  let lastErr = null;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      const resp = await fetch(url, options);
+      if (resp.ok) return resp;
+      lastResp = resp;
+      // Retry temporary availability/rate issues.
+      if (resp.status === 429 || resp.status === 503 || resp.status === 504) {
+        if (i < attempts - 1) await sleep(baseDelayMs * (i + 1));
+        continue;
+      }
+      return resp;
+    } catch (err) {
+      lastErr = err;
+      if (i < attempts - 1) await sleep(baseDelayMs * (i + 1));
+    }
+  }
+  if (lastResp) return lastResp;
+  throw lastErr || new Error('network_failed');
+}
+
 async function runVisionRequest({ token, model, imageBase64, whitelist }) {
   const prompt =
     `You are a fridge ingredient detector. ` +
@@ -113,14 +140,15 @@ async function runVisionRequest({ token, model, imageBase64, whitelist }) {
   let lastErr = null;
   for (const endpoint of endpoints) {
     try {
-      const resp = await fetch(endpoint, {
+      const resp = await fetchWithRetries(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
+          'x-wait-for-model': 'true'
         },
         body: JSON.stringify(body)
-      });
+      }, { attempts: 3, baseDelayMs: 800 });
       if (!resp.ok) {
         const errText = await resp.text();
         throw new Error(`hf_http_${resp.status}:${errText.slice(0, 400)}`);
@@ -146,14 +174,15 @@ async function runVisionRequest({ token, model, imageBase64, whitelist }) {
 
 async function runCaptionRouterRequest({ token, model, imageBase64, whitelist }) {
   const endpoint = `https://router.huggingface.co/hf-inference/models/${encodeURIComponent(model)}`;
-  const resp = await fetch(endpoint, {
+  const resp = await fetchWithRetries(endpoint, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/octet-stream'
+      'Content-Type': 'application/octet-stream',
+      'x-wait-for-model': 'true'
     },
     body: Buffer.from(imageBase64, 'base64')
-  });
+  }, { attempts: 3, baseDelayMs: 800 });
 
   if (!resp.ok) {
     const errText = await resp.text();
