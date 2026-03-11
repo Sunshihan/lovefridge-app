@@ -377,7 +377,8 @@ async function runChecklistVisionRequest({ token, model, imageBase64, whitelist 
   for (const group of groups) {
     const prompt =
       `From this ingredient list only: ${group.join(', ')}. ` +
-      `Which items are clearly visible in the fridge image? ` +
+      `Which items are visible or likely present in the fridge image (including partial views)? ` +
+      `Prefer recall over precision for home-cooking ingredients. ` +
       `Return strict JSON only: {"items":["name"]}. If none, return {"items":[]}.`;
     const body = {
       model,
@@ -535,7 +536,7 @@ exports.handler = async (event) => {
 
     if (!items.length) {
       let checklistErr = null;
-      const checklistModels = modelCandidates.slice(0, 2);
+      const checklistModels = [...new Set(['HuggingFaceTB/SmolVLM-Instruct', ...modelCandidates])].slice(0, 3);
       for (const checklistModel of checklistModels) {
         try {
           items = await runChecklistVisionRequest({
