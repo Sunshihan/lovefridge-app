@@ -1743,16 +1743,11 @@ function renderFridgeInventory() {
     ingredientPickerWrap.hidden = true;
   });
 
-  pickPhotoButton?.addEventListener('click', () => {
+  // Use native label->input behavior for best Safari/macOS Photo Library compatibility.
+  pickPhotoButton?.addEventListener('keydown', (event) => {
     if (!photoInput) return;
-    if (typeof photoInput.showPicker === 'function') {
-      try {
-        photoInput.showPicker();
-        return;
-      } catch {
-        // fall back to click
-      }
-    }
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
     photoInput.click();
   });
 
