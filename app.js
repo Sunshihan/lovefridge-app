@@ -1161,6 +1161,52 @@ function dishHasProtein(dish) {
   return false;
 }
 
+const NON_CORE_INGREDIENTS = new Set([
+  'garlic',
+  'ginger',
+  'onion',
+  'green onion',
+  'milk',
+  'rice',
+  'cheese'
+]);
+
+function getDishCoreIngredients(dish) {
+  const entries = [...getDishRequirementEntries(dish).entries()]
+    .filter(([ingredient]) => ingredient && !NON_CORE_INGREDIENTS.has(ingredient))
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+  if (!entries.length) return new Set();
+
+  const proteinEntries = entries.filter(([ingredient, qty]) => PROTEIN_INGREDIENTS.has(ingredient) && qty >= 0.5);
+  if (proteinEntries.length) {
+    const maxQty = proteinEntries[0][1];
+    return new Set(proteinEntries.filter(([, qty]) => qty === maxQty).map(([ingredient]) => ingredient));
+  }
+
+  const majorEntries = entries.filter(([, qty]) => qty >= 0.5);
+  if (majorEntries.length) return new Set(majorEntries.map(([ingredient]) => ingredient));
+
+  return new Set(entries.slice(0, 1).map(([ingredient]) => ingredient));
+}
+
+function hasCoreIngredientConflict(candidateId, chosenIds) {
+  const candidateDish = getDishById(candidateId);
+  if (!candidateDish) return false;
+  const candidateCore = getDishCoreIngredients(candidateDish);
+  if (!candidateCore.size) return false;
+
+  return chosenIds.some((chosenId) => {
+    const chosenDish = getDishById(chosenId);
+    if (!chosenDish) return false;
+    const chosenCore = getDishCoreIngredients(chosenDish);
+    for (const ingredient of candidateCore) {
+      if (chosenCore.has(ingredient)) return true;
+    }
+    return false;
+  });
+}
+
 function scoreDish(dish) {
   const have = [];
   const missing = [];
@@ -2007,6 +2053,11 @@ function renderHome() {
     const tries = Math.max(24, Math.min(300, maxCombos * 3 || 24));
     for (let attempt = 0; attempt < tries; attempt += 1) {
       const sample = randomSubset(candidates, remaining).sort((a, b) => rankedIds.indexOf(a) - rankedIds.indexOf(b));
+      const comboHasConflict = sample.some((id, index) => {
+        const prior = [...fixed, ...sample.slice(0, index)];
+        return hasCoreIngredientConflict(id, prior);
+      });
+      if (comboHasConflict) continue;
       const combo = [...fixed, ...sample];
       const key = comboKey(combo, target);
       if (avoidCurrent && key === currentKey && maxCombos > 1) continue;
@@ -2020,7 +2071,19 @@ function renderHome() {
       if (maxCombos > 1) {
         seen = new Set();
       }
-      const sample = candidates.slice(0, remaining);
+      const sample = [];
+      candidates.forEach((id) => {
+        if (sample.length >= remaining) return;
+        if (hasCoreIngredientConflict(id, [...fixed, ...sample])) return;
+        sample.push(id);
+      });
+      if (sample.length < remaining) {
+        candidates.forEach((id) => {
+          if (sample.length >= remaining) return;
+          if (sample.includes(id)) return;
+          sample.push(id);
+        });
+      }
       selected = [...fixed, ...sample];
       seen.add(comboKey(selected, target));
     }
@@ -2057,6 +2120,14 @@ function renderHome() {
     });
 
     const used = new Set(slots);
+    rankedIds.forEach((id) => {
+      if (slots.length >= target) return;
+      if (used.has(id)) return;
+      if (hasCoreIngredientConflict(id, slots)) return;
+      slots.push(id);
+      used.add(id);
+    });
+
     rankedIds.forEach((id) => {
       if (slots.length >= target) return;
       if (used.has(id)) return;
