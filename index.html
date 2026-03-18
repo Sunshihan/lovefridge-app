@@ -82,7 +82,7 @@
           <ul id="fridge-current-list" class="list checklist"></ul>
           <div class="scan-card">
             <div class="scan-actions">
-              <input id="fridge-photo-input" type="file" accept="image/*" hidden />
+              <input id="fridge-photo-input" type="file" accept="image/*,.heic,.heif,.HEIC,.HEIF" hidden />
               <button data-action="pick-fridge-photo" class="btn btn-ghost btn-mini" type="button">Upload fridge photo</button>
               <button data-action="scan-fridge-photo" class="btn btn-secondary btn-mini" type="button" disabled>Scan</button>
             </div>
@@ -212,6 +212,7 @@
       </div>
     </template>
 
-    <script type="module" src="./app.js?v=20260311a"></script>
+    <script src="https://unpkg.com/heic2any/dist/heic2any.min.js"></script>
+    <script type="module" src="./app.js?v=20260318a"></script>
   </body>
 </html>

@@ -336,6 +336,7 @@ const I18N = {
     scan_error_invalid_token: 'Scan auth failed: invalid Google Vision API key.',
     scan_error_rate_limit: 'Scan is temporarily rate-limited. Please try again soon.',
     scan_error_model_unavailable: 'Scan model is unavailable right now. Please retry later.',
+    scan_error_heic_convert: 'Could not process HEIC/HEIF photo. Please try another image.',
     scan_error_detail_prefix: 'Scan failed:',
     scan_added: 'Added detected items to inventory.'
   },
@@ -400,6 +401,7 @@ const I18N = {
     scan_error_invalid_token: '扫描鉴权失败：Google Vision API Key 无效。',
     scan_error_rate_limit: '扫描请求过多，请稍后重试。',
     scan_error_model_unavailable: '扫描模型暂不可用，请稍后再试。',
+    scan_error_heic_convert: '无法处理 HEIC/HEIF 照片，请换一张图片。',
     scan_error_detail_prefix: '扫描失败：',
     scan_added: '已将识别食材加入库存。'
   }
@@ -928,6 +930,29 @@ async function readImageAsOptimizedBase64(file, { maxSide = 960, quality = 0.72 
     }
   } catch {
     return readFileAsBase64(file);
+  }
+}
+
+async function ensureScannableImageFile(file) {
+  const type = String(file?.type || '').toLowerCase();
+  const name = String(file?.name || '').toLowerCase();
+  const isHeic = type.includes('heic') || type.includes('heif') || name.endsWith('.heic') || name.endsWith('.heif');
+  if (!isHeic) return file;
+
+  try {
+    const converter = window?.heic2any;
+    if (typeof converter !== 'function') throw new Error('heic_converter_missing');
+    const converted = await converter({
+      blob: file,
+      toType: 'image/jpeg',
+      quality: 0.92
+    });
+    const blob = Array.isArray(converted) ? converted[0] : converted;
+    if (!(blob instanceof Blob)) throw new Error('heic_convert_failed');
+    const jpgName = file.name.replace(/\.(heic|heif)$/i, '.jpg');
+    return new File([blob], jpgName || 'upload.jpg', { type: 'image/jpeg' });
+  } catch {
+    throw new Error('heic_convert_failed');
   }
 }
 
@@ -1626,6 +1651,7 @@ function renderFridgeInventory() {
     const code = String(error?.message || '');
     if (code === 'scan_functions_missing') return t('scan_error_functions_missing');
     if (code === 'scan_missing_hf_token') return t('scan_error_missing_token');
+    if (code === 'heic_converter_missing' || code === 'heic_convert_failed') return t('scan_error_heic_convert');
     if (code.startsWith('scan_backend_')) {
       const details = code.split('__')[1] || '';
       const normalized = details.toLowerCase();
@@ -1741,11 +1767,12 @@ function renderFridgeInventory() {
     scanPhotoButton.disabled = true;
     setScanStatus(t('scan_running'));
     try {
-      const fastBase64 = await readImageAsOptimizedBase64(file);
+      const scanFile = await ensureScannableImageFile(file);
+      const fastBase64 = await readImageAsOptimizedBase64(scanFile);
       let items = await detectFridgeItemsWithVisionAPI(fastBase64);
       // If fast/compressed scan finds nothing, retry once with original-quality image.
       if (!items.length) {
-        const fullBase64 = await readFileAsBase64(file);
+        const fullBase64 = await readFileAsBase64(scanFile);
         if (fullBase64 && fullBase64 !== fastBase64) {
           items = await detectFridgeItemsWithVisionAPI(fullBase64);
         }
