@@ -169,6 +169,31 @@ function pickFromVisionResponse(response, whitelist) {
     });
   });
 
+  // Heuristic fallback for generic vision labels (improves recall on clean fridge photos).
+  if (!picked.size && texts.length) {
+    const haystack = normalizeText(texts.join(' '));
+    const addIfAllowed = (name) => {
+      if (whitelistSet.has(name)) picked.add(name);
+    };
+
+    if (/(pepper|capsicum)/i.test(haystack)) addIfAllowed('green pepper');
+    if (/(tomato)/i.test(haystack)) addIfAllowed('tomato');
+    if (/(mushroom|fungi|fungus)/i.test(haystack)) addIfAllowed('mushroom');
+    if (/(carrot)/i.test(haystack)) addIfAllowed('carrot');
+    if (/(broccoli)/i.test(haystack)) addIfAllowed('broccoli');
+    if (/(onion|scallion|spring onion)/i.test(haystack)) addIfAllowed('green onion');
+    if (/(leafy|leaf|green vegetable|cabbage|bok choy|spinach)/i.test(haystack)) {
+      addIfAllowed('spinach');
+      addIfAllowed('bok choy');
+      addIfAllowed('napa cabbage');
+    }
+
+    // If still generic only, seed a tiny common-produce shortlist.
+    if (!picked.size && /(vegetable|produce|food|fresh|refrigerator|fridge)/i.test(haystack)) {
+      ['green pepper', 'tomato', 'mushroom', 'carrot', 'onion'].forEach((name) => addIfAllowed(name));
+    }
+  }
+
   return [...picked].sort((a, b) => a.localeCompare(b));
 }
 
