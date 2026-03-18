@@ -114,10 +114,15 @@ body {
   align-items: flex-start;
 }
 
+.home-date-wrap {
+  margin-right: auto;
+}
+
 .brand-right {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
+  margin-left: auto;
 }
 
 .top-brand-icon {
@@ -225,6 +230,11 @@ h2 {
 
 h3 {
   margin-bottom: 0.45rem;
+}
+
+.screen > div > h2 {
+  text-align: center;
+  width: 100%;
 }
 
 .eyebrow,
@@ -513,6 +523,13 @@ h3 {
   justify-content: center;
 }
 
+.account-page-cta,
+[data-action='to-fridge'],
+[data-action='to-home'] {
+  width: 100%;
+  margin-top: 1.1rem;
+}
+
 .actions-row {
   display: flex;
   flex-wrap: wrap;
@@ -611,9 +628,9 @@ h3 {
 }
 
 .recommendation-card {
-  background: var(--card-warm);
-  border-style: dashed;
-  border-color: #e3cd7d;
+  background: transparent;
+  border-style: solid;
+  border-color: var(--line);
 }
 
 .shopping-card {
@@ -932,35 +949,6 @@ h3 {
   color: var(--ink);
 }
 
-.fridge-onboarding-row {
-  align-items: center;
-  justify-content: flex-start;
-  flex-wrap: nowrap;
-}
-
-.fridge-onboarding-row .fridge-add-row {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 0.2rem;
-  flex: 0 0 auto;
-}
-
-.fridge-onboarding-row .input-select {
-  width: 130px;
-  min-width: 130px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0.2rem 0.45rem;
-  font-size: 0.9rem;
-}
-
-.fridge-onboarding-row .btn-onboarding {
-  width: 168px;
-  min-width: 168px;
-  height: 48px;
-  padding: 0 0.9rem;
-}
-
 .btn-mini {
   min-width: 0;
   padding: 0.36rem 0.58rem;
@@ -997,6 +985,40 @@ h3 {
     opacity: 0;
     transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--dr));
   }
+}
+
+@keyframes tabPulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 rgba(246, 181, 83, 0);
+  }
+  35% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 7px rgba(246, 181, 83, 0.18);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 rgba(246, 181, 83, 0);
+  }
+}
+
+@keyframes cardGlow {
+  0% {
+    box-shadow: 0 0 0 rgba(246, 181, 83, 0);
+    border-color: var(--line);
+  }
+  30% {
+    box-shadow: 0 0 0 8px rgba(246, 181, 83, 0.12);
+    border-color: #f0c36b;
+  }
+  100% {
+    box-shadow: none;
+    border-color: var(--line);
+  }
+}
+
+.tab-target-highlight {
+  animation: cardGlow 1.5s ease;
 }
 
 @media (max-width: 640px) {
@@ -1061,3 +1083,151 @@ h3 {
     margin-bottom: 1.1rem;
   }
 }
+
+.screen.is-exiting {
+  animation: splashOut 380ms ease forwards;
+}
+
+.screen > div {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.tab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: auto;
+  padding-top: 1.4rem;
+  border-top: 1px solid rgba(91, 47, 34, 0.08);
+}
+
+.tab-link {
+  min-height: 42px;
+  border: 1px solid #dfd3c3;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.45rem 0.3rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
+  position: relative;
+  overflow: visible;
+}
+
+.tab-link-label {
+  display: block;
+}
+
+.tab-badge {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.3rem;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  padding: 0 0.34rem;
+  border-radius: 999px;
+  background: #f6b553;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 0 8px 16px rgba(76, 58, 21, 0.14);
+}
+
+.tab-link-pulse {
+  animation: tabPulse 850ms ease;
+}
+
+.tab-link:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #ccb59d;
+}
+
+.tab-link.active {
+  background: #ffe7b8;
+  color: var(--ink);
+  border-color: #e0bc6b;
+}
+
+.tab-link:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.account-card {
+  margin-top: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.account-field {
+  display: block;
+  margin-bottom: 0.55rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.shopping-tab-card {
+  min-height: 420px;
+  padding-bottom: 4.4rem;
+}
+
+#shopping-tab-details {
+  margin-top: 1rem;
+}
+
+#shopping-tab-list {
+  max-height: 270px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.static-section-title {
+  cursor: default;
+}
+
+.static-section-title > span {
+  display: inline-flex;
+  align-items: center;
+}
+
+@keyframes splashOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.992);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen,
+  .screen.is-exiting,
+  .btn,
+  .tab-link {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .tab-bar {
+    gap: 0.35rem;
+    padding-top: 1.1rem;
+  }
+
+  .tab-link {
+    min-height: 40px;
+    font-size: 0.74rem;
+    padding-inline: 0.15rem;
+  }
+}
+

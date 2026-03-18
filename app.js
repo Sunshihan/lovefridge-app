@@ -271,7 +271,7 @@ const INGREDIENT_ZH = {
   cheese: '奶酪'
 };
 
-const APP_STATE_KEY = 'moms-fridge-state-v6';
+const APP_STATE_KEY = 'moms-fridge-state-v8';
 
 const I18N = {
   en: {
@@ -279,6 +279,12 @@ const I18N = {
     landing_line_1: 'Know What to Cook',
     landing_line_2: '& What to Buy',
     get_started: 'Get Started',
+    recipe_tab: 'Recipe',
+    inventory_tab: 'Inventory',
+    plan_tab: 'Plan',
+    shopping_tab: 'Shopping',
+    setup_step_2_of_3: 'Step 1 of 2',
+    setup_step_3_of_3: 'Step 2 of 2',
     back: 'Back',
     start_over: 'Start over',
     step_1_of_2: 'Step 1 of 2',
@@ -299,7 +305,8 @@ const I18N = {
     shopping_list: '🛍️ Shopping list',
     mark_bought_hint: 'Mark bought to move item into your fridge.',
     add: 'Add',
-    save_and_next: 'Save and Next',
+    save_and_next: 'Save',
+    save_changes: 'Save',
     add_dish: 'Add Dish',
     dish_name_placeholder: 'Dish name',
     save_dish: 'Save dish',
@@ -345,6 +352,12 @@ const I18N = {
     landing_line_1: '知道做什么',
     landing_line_2: '也知道买什么',
     get_started: '开始',
+    recipe_tab: '食谱',
+    inventory_tab: '库存',
+    plan_tab: '计划',
+    shopping_tab: '购物',
+    setup_step_2_of_3: '第 1 步（共 2 步）',
+    setup_step_3_of_3: '第 2 步（共 2 步）',
     back: '返回',
     start_over: '重新开始',
     step_1_of_2: '第 1 步（共 2 步）',
@@ -365,7 +378,8 @@ const I18N = {
     shopping_list: '🛍️ 购物清单',
     mark_bought_hint: '点“已购买”后会自动加入冰箱。',
     add: '添加',
-    save_and_next: '保存并下一步',
+    save_and_next: '保存',
+    save_changes: '保存',
     add_dish: '添加菜品',
     dish_name_placeholder: '菜名',
     save_dish: '保存菜品',
@@ -426,13 +440,35 @@ const state = {
   currentRecommendation: null,
   history: [],
   currentPage: null,
+  activeTab: 'plan',
+  splashTimer: null,
   language: 'en',
+  onboardingComplete: false,
+  setupProgress: {
+    recipe: false,
+    inventory: false
+  },
   lastOpenedDate: null,
   lastCookedByDate: {},
   selectedDateKey: null
 };
 
 const screen = document.getElementById('screen');
+
+const tabFeedbackState = {
+  badges: {
+    inventory: null,
+    shopping: null
+  },
+  timers: {
+    inventory: null,
+    shopping: null
+  },
+  pendingHighlights: {
+    inventory: false,
+    shopping: false
+  }
+};
 
 function getDateKey(dateObj) {
   return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
@@ -471,6 +507,51 @@ function formatDateLabel(key) {
     month: 'short',
     day: 'numeric'
   });
+}
+
+function applyTabFeedbackUI() {
+  screen.querySelectorAll('.tab-link[data-tab]').forEach((button) => {
+    const tabId = button.dataset.tab;
+    if (!tabId) return;
+    const badgeValue = tabFeedbackState.badges[tabId];
+    button.classList.toggle('tab-link-pulse', Boolean(badgeValue));
+
+    let badge = button.querySelector('.tab-badge');
+    if (!badgeValue) {
+      if (badge) badge.remove();
+      return;
+    }
+
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'tab-badge';
+      button.appendChild(badge);
+    }
+    badge.textContent = `+${badgeValue}`;
+  });
+}
+
+function triggerTabFeedback(tabId, count = 1, { highlight = true } = {}) {
+  if (!(tabId in tabFeedbackState.badges)) return;
+  const normalizedCount = Math.max(1, Math.ceil(Number(count) || 1));
+  tabFeedbackState.badges[tabId] = normalizedCount;
+  if (highlight) tabFeedbackState.pendingHighlights[tabId] = true;
+
+  if (tabFeedbackState.timers[tabId]) clearTimeout(tabFeedbackState.timers[tabId]);
+  tabFeedbackState.timers[tabId] = setTimeout(() => {
+    tabFeedbackState.badges[tabId] = null;
+    tabFeedbackState.timers[tabId] = null;
+    applyTabFeedbackUI();
+  }, 1600);
+
+  applyTabFeedbackUI();
+}
+
+function consumeTabHighlight(tabId, element) {
+  if (!element || !tabFeedbackState.pendingHighlights[tabId]) return;
+  tabFeedbackState.pendingHighlights[tabId] = false;
+  element.classList.add('tab-target-highlight');
+  setTimeout(() => element.classList.remove('tab-target-highlight'), 1800);
 }
 
 function getSelectableDateKeys() {
@@ -526,6 +607,9 @@ function serializeState() {
     missingAddedDishesByDate: state.missingAddedDishesByDate,
     seenRecommendationCombosByDate: state.seenRecommendationCombosByDate,
     allSetCelebratedByDate: state.allSetCelebratedByDate,
+    activeTab: state.activeTab,
+    onboardingComplete: state.onboardingComplete,
+    setupProgress: state.setupProgress,
     lastOpenedDate: state.lastOpenedDate,
     lastCookedByDate: state.lastCookedByDate,
     selectedDateKey: state.selectedDateKey
@@ -587,6 +671,8 @@ function hydrateState(data) {
   state.lastCookedByDate = data.lastCookedByDate && typeof data.lastCookedByDate === 'object' ? data.lastCookedByDate : {};
   state.selectedDateKey = typeof data.selectedDateKey === 'string' ? data.selectedDateKey : null;
   state.language = data.language === 'zh' ? 'zh' : 'en';
+  state.activeTab = typeof data.activeTab === 'string' ? data.activeTab : 'plan';
+  state.onboardingComplete = Boolean(data.onboardingComplete);
   state.recommendationCount = Number.isFinite(data.recommendationCount) ? Math.min(10, Math.max(1, Math.floor(data.recommendationCount))) : 1;
   state.recommendationCursorByDate =
     data.recommendationCursorByDate && typeof data.recommendationCursorByDate === 'object' ? data.recommendationCursorByDate : {};
@@ -698,17 +784,6 @@ function localizeStaticText(templateId) {
     if (addMissingBtn) addMissingBtn.textContent = t('add_missing_to_list');
     const cookBtn = screen.querySelector('[data-action="cook-selected"]');
     if (cookBtn) cookBtn.textContent = t('cook_this');
-    const fridgeCardTitle = screen.querySelector('[data-action="toggle-fridge-card"] span');
-    if (fridgeCardTitle)
-      fridgeCardTitle.innerHTML = `<img class="inline-fridge-icon" src="./assets/moms-fridge-top-icon-cutout.png" alt="" /> ${t('fridge_inventory_card')}`;
-    const shoppingTitle = screen.querySelector('[data-action="toggle-shopping-card"] span');
-    if (shoppingTitle) shoppingTitle.textContent = t('shopping_list');
-    const addFridgeBtn = screen.querySelector('[data-action="toggle-add-ingredient"]');
-    if (addFridgeBtn) addFridgeBtn.textContent = t('add');
-    const addShoppingBtn = screen.querySelector('[data-action="toggle-add-shopping-item"]');
-    if (addShoppingBtn) addShoppingBtn.textContent = t('add');
-    const shoppingHint = screen.querySelector('#shopping-details .support');
-    if (shoppingHint) shoppingHint.textContent = t('mark_bought_hint');
     const startOverBtn = screen.querySelector('[data-action="start-over"]');
     if (startOverBtn) {
       startOverBtn.setAttribute('aria-label', t('start_over'));
@@ -726,6 +801,14 @@ function applyDayRollover() {
     state.selectedDateKey = today;
   }
 
+  if (hasReturningData() && !state.onboardingComplete) {
+    state.setupProgress = {
+      recipe: true,
+      inventory: true
+    };
+    state.onboardingComplete = true;
+  }
+
   saveState();
 }
 
@@ -733,8 +816,117 @@ function hasReturningData() {
   return state.selectedDishIds.size > 0 || state.fridgeInventory.size > 0 || state.shoppingItems.size > 0;
 }
 
+function isRecipeSetupComplete() {
+  return Boolean(state.setupProgress.recipe);
+}
+
+function isInventorySetupComplete() {
+  return Boolean(state.setupProgress.inventory);
+}
+
+function isSetupComplete() {
+  return state.onboardingComplete || (isRecipeSetupComplete() && isInventorySetupComplete());
+}
+
+function getFirstIncompleteTab() {
+  if (!isRecipeSetupComplete()) return 'recipe';
+  if (!isInventorySetupComplete()) return 'inventory';
+  return 'plan';
+}
+
+function markOnboardingCompleteIfReady() {
+  if (isRecipeSetupComplete() && isInventorySetupComplete()) {
+    state.onboardingComplete = true;
+  }
+}
+
+function tabToRenderer(tab) {
+  switch (tab) {
+    case 'recipe':
+      return renderDishLibrary;
+    case 'inventory':
+      return renderFridgeInventory;
+    case 'shopping':
+      return renderShoppingPage;
+    case 'plan':
+    default:
+      return renderHome;
+  }
+}
+
+function navigateToTab(tab, options = {}) {
+  const targetTab = tab || 'plan';
+  if (!isSetupComplete()) {
+    const firstIncomplete = getFirstIncompleteTab();
+    const allowedTabs = new Set(['recipe']);
+    if (isRecipeSetupComplete()) allowedTabs.add('inventory');
+    if (isSetupComplete()) {
+      allowedTabs.add('plan');
+      allowedTabs.add('shopping');
+    }
+    state.activeTab = allowedTabs.has(targetTab) ? targetTab : firstIncomplete;
+  } else {
+    state.activeTab = targetTab;
+  }
+  saveState();
+  navigateTo(tabToRenderer(state.activeTab), options);
+}
+
+function injectTabBar(activeTab) {
+  const wrapper = screen.firstElementChild;
+  if (!wrapper) return;
+  const existing = wrapper.querySelector('.tab-bar');
+  if (existing) existing.remove();
+
+  const nav = document.createElement('nav');
+  nav.className = 'tab-bar';
+  const tabs = [
+    { id: 'recipe', label: t('recipe_tab') },
+    { id: 'inventory', label: t('inventory_tab') },
+    { id: 'plan', label: t('plan_tab') },
+    { id: 'shopping', label: t('shopping_tab') }
+  ];
+  const firstIncomplete = getFirstIncompleteTab();
+
+  tabs.forEach((tab) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `tab-link${tab.id === activeTab ? ' active' : ''}`;
+    button.dataset.tab = tab.id;
+    const label = document.createElement('span');
+    label.className = 'tab-link-label';
+    label.textContent = tab.label;
+    button.appendChild(label);
+    const locked = !isSetupComplete() && (
+      (tab.id === 'inventory' && !isRecipeSetupComplete()) ||
+      ((tab.id === 'plan' || tab.id === 'shopping') && !isSetupComplete())
+    );
+    button.disabled = locked;
+    if (locked) button.title = firstIncomplete;
+    button.addEventListener('click', () => navigateToTab(tab.id));
+    nav.appendChild(button);
+  });
+
+  wrapper.appendChild(nav);
+  applyTabFeedbackUI();
+}
+
+function finalizeTabPage(activeTab, { hideBack = true } = {}) {
+  state.activeTab = activeTab;
+  saveState();
+  injectTabBar(activeTab);
+  if (hideBack) {
+    const backButton = screen.querySelector('[data-action="back"]');
+    if (backButton) backButton.hidden = true;
+  }
+}
+
 function navigateTo(renderer, options = {}) {
   const { pushHistory = true } = options;
+  if (state.splashTimer) {
+    clearTimeout(state.splashTimer);
+    state.splashTimer = null;
+  }
   if (pushHistory && state.currentPage) state.history.push(state.currentPage);
   state.currentPage = renderer;
   renderer();
@@ -763,6 +955,12 @@ function resetFlow() {
   state.lastCookedByDate = {};
   state.lastOpenedDate = getTodayKey();
   state.selectedDateKey = getTodayKey();
+  state.onboardingComplete = false;
+  state.setupProgress = {
+    recipe: false,
+    inventory: false
+  };
+  state.activeTab = 'recipe';
   saveState();
   navigateTo(renderPromise, { pushHistory: false });
 }
@@ -1414,10 +1612,167 @@ function renderRecommendation(recommendationBatch = [], options = {}) {
 function renderPromise() {
   renderTemplate('promise-template');
   setupBackButton();
+  screen.classList.remove('is-exiting');
 
-  screen.querySelector('[data-action="start"]').addEventListener('click', () => {
-    navigateTo(renderDishLibrary);
+  if (state.splashTimer) {
+    clearTimeout(state.splashTimer);
+    state.splashTimer = null;
+  }
+
+  const nextTab = isSetupComplete() || hasReturningData() ? 'plan' : getFirstIncompleteTab();
+
+  const exitSplash = () => {
+    if (state.splashTimer) {
+      clearTimeout(state.splashTimer);
+      state.splashTimer = null;
+    }
+    screen.classList.add('is-exiting');
+    window.setTimeout(() => {
+      screen.classList.remove('is-exiting');
+      navigateToTab(nextTab, { pushHistory: false });
+    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
+  };
+
+  state.splashTimer = window.setTimeout(exitSplash, 2200);
+}
+
+function renderShoppingPage() {
+  screen.innerHTML = `
+    <div>
+      <div class="top-row top-row-brand-only">
+        <div class="brand-right">
+          <img class="top-brand-wordmark" src="./assets/landing-logo.png" alt="Love Fridge logo" />
+          <img class="top-brand-icon" src="./assets/moms-fridge-top-icon-cutout.png" alt="Fridge icon" />
+        </div>
+      </div>
+      <h2>${t('shopping_list')}</h2>
+      <div class="card shopping-card shopping-tab-card expanded">
+        <div id="shopping-tab-details">
+          <p class="support">${t('mark_bought_hint')}</p>
+          <ul id="shopping-tab-list" class="list checklist"></ul>
+          <div class="shopping-add-footer">
+            <button data-action="toggle-add-shopping-tab-item" class="btn btn-secondary btn-mini" type="button">${t('add')}</button>
+            <div id="shopping-tab-picker-wrap" class="fridge-add-row" hidden>
+              <div id="shopping-tab-picker" class="ingredient-multi-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  injectLanguageToggle();
+  finalizeTabPage('shopping');
+
+  const pageRoot = screen.firstElementChild;
+  const shoppingCard = screen.querySelector('.shopping-tab-card');
+  const shoppingList = screen.querySelector('#shopping-tab-list');
+  const shoppingPickerWrap = screen.querySelector('#shopping-tab-picker-wrap');
+  const shoppingPicker = screen.querySelector('#shopping-tab-picker');
+  const toggleAddShoppingButton = screen.querySelector('[data-action="toggle-add-shopping-tab-item"]');
+
+  function renderShoppingList() {
+    shoppingList.replaceChildren();
+    const items = [...state.shoppingItems.values()].filter((item) => item.status === 'pending');
+
+    if (!items.length) {
+      const li = document.createElement('li');
+      li.textContent = t('no_missing_ingredients_yet');
+      shoppingList.appendChild(li);
+      return;
+    }
+
+    items
+      .sort((a, b) => a.ingredient_name.localeCompare(b.ingredient_name))
+      .forEach((item) => {
+        const li = document.createElement('li');
+        const row = document.createElement('div');
+        row.className = 'fridge-row';
+
+        const label = document.createElement('span');
+        label.className = 'shopping-item-label';
+        const qty = Number.isFinite(item.qty) ? Math.max(0.25, normalizeQty(item.qty)) : 1;
+        label.textContent = `${ingredientLabel(item.ingredient_name)} x${formatQuantity(qty)}`;
+
+        const minus = document.createElement('button');
+        minus.type = 'button';
+        minus.className = 'btn btn-ghost btn-mini';
+        minus.textContent = '-';
+        minus.addEventListener('click', () => {
+          const nextQty = qty - 1;
+          if (nextQty <= 0) {
+            state.shoppingItems.delete(item.ingredient_name);
+          } else {
+            state.shoppingItems.set(item.ingredient_name, { ...item, qty: normalizeQty(nextQty) });
+          }
+          saveState();
+          renderShoppingList();
+        });
+
+        const plus = document.createElement('button');
+        plus.type = 'button';
+        plus.className = 'btn btn-ghost btn-mini';
+        plus.textContent = '+';
+        plus.addEventListener('click', () => {
+          state.shoppingItems.set(item.ingredient_name, { ...item, qty: normalizeQty(qty + 1) });
+          saveState();
+          renderShoppingList();
+        });
+
+        const bought = document.createElement('button');
+        bought.type = 'button';
+        bought.className = 'btn btn-secondary btn-mini';
+        bought.textContent = t('mark_bought');
+        bought.addEventListener('click', () => {
+          addToFridge(item.ingredient_name, qty);
+          state.shoppingItems.delete(item.ingredient_name);
+          saveState();
+          renderShoppingList();
+          triggerTabFeedback('inventory', qty);
+        });
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-ghost btn-mini';
+        remove.textContent = t('remove');
+        remove.addEventListener('click', () => {
+          state.shoppingItems.delete(item.ingredient_name);
+          saveState();
+          renderShoppingList();
+        });
+
+        const actions = document.createElement('div');
+        actions.className = 'shopping-actions';
+        actions.append(minus, plus, bought, remove);
+
+        row.append(label, actions);
+        li.appendChild(row);
+        shoppingList.appendChild(li);
+      });
+  }
+
+  toggleAddShoppingButton.addEventListener('click', () => {
+    if (shoppingPickerWrap.hidden) {
+      shoppingPickerWrap.hidden = false;
+      return;
+    }
+    const selections = getIngredientMultiSelection(shoppingPicker);
+    if (!selections.length) return;
+    upsertShoppingItems(selections.map(({ ingredient, qty }) => ({ ingredient_name: ingredient, qty })));
+    renderShoppingList();
+    clearIngredientMultiSelection(shoppingPicker);
+    shoppingPickerWrap.hidden = true;
   });
+
+  pageRoot?.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    const inShoppingPicker = shoppingPickerWrap.contains(target) || toggleAddShoppingButton.contains(target);
+    if (!inShoppingPicker && !shoppingPickerWrap.hidden) shoppingPickerWrap.hidden = true;
+  });
+
+  renderIngredientMultiPicker(shoppingPicker);
+  renderShoppingList();
+  consumeTabHighlight('shopping', shoppingCard);
 }
 
 function summarizeIngredients(ingredients, requirements) {
@@ -1444,6 +1799,10 @@ function createDishId(name) {
 function renderDishLibrary() {
   renderTemplate('dishes-template');
   setupBackButton();
+  finalizeTabPage('recipe');
+
+  const stepEl = screen.querySelector('.step');
+  if (stepEl) stepEl.textContent = isSetupComplete() ? '' : t('setup_step_2_of_3');
 
   const dishList = screen.querySelector('#dish-list');
   const dishBuilder = screen.querySelector('#dish-builder');
@@ -1601,13 +1960,24 @@ function renderDishLibrary() {
   renderDraftIngredients();
   renderDishList();
   updateContinueState();
-  continueButton.addEventListener('click', () => navigateTo(renderFridgeInventory));
+  continueButton.textContent = isSetupComplete() ? t('save_changes') : t('save_and_next');
+  continueButton.addEventListener('click', () => {
+    state.setupProgress.recipe = true;
+    markOnboardingCompleteIfReady();
+    saveState();
+    navigateToTab(isSetupComplete() ? 'plan' : 'inventory');
+  });
 }
 
 function renderFridgeInventory() {
   renderTemplate('fridge-template');
   setupBackButton();
+  finalizeTabPage('inventory');
   const pageRoot = screen.firstElementChild;
+  const inventoryCard = screen.querySelector('.onboarding-inventory-card');
+
+  const stepEl = screen.querySelector('.step');
+  if (stepEl) stepEl.textContent = isSetupComplete() ? '' : t('setup_step_3_of_3');
 
   const currentList = screen.querySelector('#fridge-current-list');
   const homeButton = screen.querySelector('[data-action="to-home"]');
@@ -1869,11 +2239,19 @@ function renderFridgeInventory() {
 
   renderCurrentInventory();
   renderIngredientMultiPicker(addIngredientPicker);
-  homeButton.addEventListener('click', () => navigateTo(renderHome));
+  consumeTabHighlight('inventory', inventoryCard);
+  homeButton.textContent = isSetupComplete() ? t('save_changes') : t('save_and_next');
+  homeButton.addEventListener('click', () => {
+    state.setupProgress.inventory = true;
+    markOnboardingCompleteIfReady();
+    saveState();
+    navigateToTab('plan');
+  });
 }
 
 function renderHome() {
   renderTemplate('home-template');
+  finalizeTabPage('plan');
   const pageRoot = screen.firstElementChild;
 
   const homeTitle = screen.querySelector('#home-title');
@@ -1888,44 +2266,12 @@ function renderHome() {
   const anotherButton = screen.querySelector('[data-action="another"]');
   const addMissingAllButton = screen.querySelector('[data-action="add-missing-all"]');
 
-  const fridgeCard = screen.querySelector('#fridge-card');
-  const shoppingCard = screen.querySelector('.shopping-card');
-  const shoppingHint = screen.querySelector('#shopping-hint');
-  const fridgeList = screen.querySelector('#fridge-list');
-  const shoppingList = screen.querySelector('#shopping-list');
-  const fridgeDetails = screen.querySelector('#fridge-details');
-  const shoppingDetails = screen.querySelector('#shopping-details');
-  const toggleFridgeCardButton = screen.querySelector('[data-action="toggle-fridge-card"]');
-  const toggleShoppingCardButton = screen.querySelector('[data-action="toggle-shopping-card"]');
-  const fridgeToggleIcon = screen.querySelector('#fridge-toggle-icon');
-  const shoppingToggleIcon = screen.querySelector('#shopping-toggle-icon');
-
   const dateDisplay = screen.querySelector('#date-display');
   const datePicker = screen.querySelector('#date-picker');
-  const startOverButton = screen.querySelector('[data-action="start-over"]');
   const recommendationCountSelect = screen.querySelector('#recommendation-count');
-
-  const ingredientPickerWrap = screen.querySelector('#ingredient-picker-wrap');
-  const addIngredientPicker = screen.querySelector('#add-ingredient-picker');
-  const toggleAddIngredientButton = screen.querySelector('[data-action="toggle-add-ingredient"]');
-  const shoppingPickerWrap = screen.querySelector('#shopping-picker-wrap');
-  const addShoppingPicker = screen.querySelector('#add-shopping-picker');
-  const toggleAddShoppingButton = screen.querySelector('[data-action="toggle-add-shopping-item"]');
   const cookSelectedButton = screen.querySelector('[data-action="cook-selected"]');
   let activeRecommendationBatch = [];
-  let shoppingHintTimer = null;
   let addMissingButtonTimer = null;
-
-  function showShoppingHint(message) {
-    if (!message) return;
-    shoppingHint.textContent = message;
-    shoppingHint.hidden = false;
-    if (shoppingHintTimer) clearTimeout(shoppingHintTimer);
-    shoppingHintTimer = setTimeout(() => {
-      shoppingHint.hidden = true;
-      shoppingHint.textContent = '';
-    }, 2200);
-  }
 
   function flashAddMissingButton() {
     addMissingAllButton.disabled = true;
@@ -2230,152 +2576,6 @@ function renderHome() {
     });
   }
 
-  function syncSectionIcons() {
-    fridgeToggleIcon.textContent = fridgeDetails.hidden ? '▾' : '▴';
-    shoppingToggleIcon.textContent = shoppingDetails.hidden ? '▾' : '▴';
-    fridgeCard.classList.toggle('expanded', !fridgeDetails.hidden);
-    shoppingCard.classList.toggle('expanded', !shoppingDetails.hidden);
-  }
-
-  function renderFridgeNow() {
-    fridgeList.replaceChildren();
-    const entries = [...state.fridgeInventory.entries()].sort(([a], [b]) => a.localeCompare(b));
-
-    if (!entries.length) {
-      const li = document.createElement('li');
-      li.textContent = t('no_ingredients_yet');
-      fridgeList.appendChild(li);
-      return;
-    }
-
-    entries.forEach(([ingredient, qty]) => {
-      const li = document.createElement('li');
-      const row = document.createElement('div');
-      row.className = 'fridge-row';
-
-      const name = document.createElement('span');
-      name.textContent = `${ingredientLabel(ingredient)} x${formatQuantity(qty)}`;
-
-      const controls = document.createElement('div');
-      controls.className = 'fridge-controls';
-
-      const minus = document.createElement('button');
-      minus.type = 'button';
-      minus.className = 'btn btn-ghost btn-mini';
-      minus.textContent = '-';
-      minus.addEventListener('click', () => {
-        consumeFromFridge(ingredient, 1);
-        saveState();
-        renderFridgeNow();
-      });
-
-      const plus = document.createElement('button');
-      plus.type = 'button';
-      plus.className = 'btn btn-ghost btn-mini';
-      plus.textContent = '+';
-      plus.addEventListener('click', () => {
-        addToFridge(ingredient, 1);
-        saveState();
-        renderFridgeNow();
-      });
-
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'btn btn-ghost btn-mini';
-      remove.textContent = t('remove');
-      remove.addEventListener('click', () => {
-        const qtyToRemove = state.fridgeInventory.get(ingredient) || 0;
-        consumeFromFridge(ingredient, qtyToRemove);
-        saveState();
-        renderFridgeNow();
-      });
-
-      controls.append(minus, plus, remove);
-      row.append(name, controls);
-      li.appendChild(row);
-      fridgeList.appendChild(li);
-    });
-  }
-
-  function renderShoppingList() {
-    shoppingList.replaceChildren();
-    const items = [...state.shoppingItems.values()].filter((item) => item.status === 'pending');
-
-    if (!items.length) {
-      const li = document.createElement('li');
-      li.textContent = t('no_missing_ingredients_yet');
-      shoppingList.appendChild(li);
-      return;
-    }
-
-    items
-      .sort((a, b) => a.ingredient_name.localeCompare(b.ingredient_name))
-      .forEach((item) => {
-        const li = document.createElement('li');
-        const row = document.createElement('div');
-        row.className = 'fridge-row';
-
-        const label = document.createElement('span');
-        label.className = 'shopping-item-label';
-        const qty = Number.isFinite(item.qty) ? Math.max(0.25, normalizeQty(item.qty)) : 1;
-        label.textContent = `${ingredientLabel(item.ingredient_name)} x${formatQuantity(qty)}`;
-
-        const minus = document.createElement('button');
-        minus.type = 'button';
-        minus.className = 'btn btn-ghost btn-mini';
-        minus.textContent = '-';
-        minus.addEventListener('click', () => {
-          const nextQty = qty - 1;
-          if (nextQty <= 0) {
-            state.shoppingItems.delete(item.ingredient_name);
-          } else {
-            state.shoppingItems.set(item.ingredient_name, { ...item, qty: normalizeQty(nextQty) });
-          }
-          saveState();
-          renderShoppingList();
-        });
-
-        const plus = document.createElement('button');
-        plus.type = 'button';
-        plus.className = 'btn btn-ghost btn-mini';
-        plus.textContent = '+';
-        plus.addEventListener('click', () => {
-          state.shoppingItems.set(item.ingredient_name, { ...item, qty: normalizeQty(qty + 1) });
-          saveState();
-          renderShoppingList();
-        });
-
-        const bought = document.createElement('button');
-        bought.type = 'button';
-        bought.className = 'btn btn-secondary btn-mini';
-        bought.textContent = t('mark_bought');
-        bought.addEventListener('click', () => {
-          addToFridge(item.ingredient_name, qty);
-          state.shoppingItems.delete(item.ingredient_name);
-          saveState();
-          renderShoppingList();
-          renderFridgeNow();
-        });
-
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'btn btn-ghost btn-mini';
-        remove.textContent = t('remove');
-        remove.addEventListener('click', () => {
-          state.shoppingItems.delete(item.ingredient_name);
-          saveState();
-          renderShoppingList();
-        });
-
-        const actions = document.createElement('div');
-        actions.className = 'shopping-actions';
-        actions.append(minus, plus, bought, remove);
-
-        row.append(label, actions);
-        li.appendChild(row);
-        shoppingList.appendChild(li);
-      });
-  }
 
   function scoreById(id, ranked) {
     const fromRanked = ranked.find((item) => item.dish.id === id);
@@ -2472,10 +2672,6 @@ function renderHome() {
     }
   });
 
-  startOverButton.addEventListener('click', () => {
-    resetFlow();
-  });
-
   recommendationCountSelect.value = String(state.recommendationCount);
   recommendationCountSelect.addEventListener('change', () => {
     const previousSlots = getSlotsForSelectedDate();
@@ -2532,53 +2728,6 @@ function renderHome() {
     renderCurrentSuggestions();
   });
 
-  toggleAddIngredientButton.addEventListener('click', () => {
-    if (ingredientPickerWrap.hidden) {
-      ingredientPickerWrap.hidden = false;
-      return;
-    }
-    const selections = getIngredientMultiSelection(addIngredientPicker);
-    if (!selections.length) return;
-    selections.forEach(({ ingredient, qty }) => addToFridge(ingredient, qty));
-    saveState();
-    renderFridgeNow();
-    clearIngredientMultiSelection(addIngredientPicker);
-    ingredientPickerWrap.hidden = true;
-  });
-
-  toggleFridgeCardButton.addEventListener('click', () => {
-    fridgeDetails.hidden = !fridgeDetails.hidden;
-    syncSectionIcons();
-  });
-
-  toggleShoppingCardButton.addEventListener('click', () => {
-    shoppingDetails.hidden = !shoppingDetails.hidden;
-    syncSectionIcons();
-  });
-
-  toggleAddShoppingButton.addEventListener('click', () => {
-    if (shoppingPickerWrap.hidden) {
-      shoppingPickerWrap.hidden = false;
-      return;
-    }
-    const selections = getIngredientMultiSelection(addShoppingPicker);
-    if (!selections.length) return;
-    upsertShoppingItems(selections.map(({ ingredient, qty }) => ({ ingredient_name: ingredient, qty })));
-    renderShoppingList();
-    clearIngredientMultiSelection(addShoppingPicker);
-    shoppingPickerWrap.hidden = true;
-  });
-
-  pageRoot?.addEventListener('click', (event) => {
-    const target = event.target;
-    if (!(target instanceof Node)) return;
-    const inFridgePicker = ingredientPickerWrap.contains(target) || toggleAddIngredientButton.contains(target);
-    const inShoppingPicker = shoppingPickerWrap.contains(target) || toggleAddShoppingButton.contains(target);
-
-    if (!inFridgePicker && !ingredientPickerWrap.hidden) ingredientPickerWrap.hidden = true;
-    if (!inShoppingPicker && !shoppingPickerWrap.hidden) shoppingPickerWrap.hidden = true;
-  });
-
   addMissingAllButton.addEventListener('click', () => {
     const decidedSet = getDecidedSetForSelectedDate();
     const selected = getSelectedScoreFromBatch(activeRecommendationBatch, decidedSet);
@@ -2588,11 +2737,10 @@ function renderHome() {
     addMissingAllButton.disabled = missing.length === 0;
     if (!missing.length) return;
     upsertShoppingItems(missing);
-    renderShoppingList();
     markMissingAddedForDish(selected.dish.id);
     saveState();
     const count = missing.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-    showShoppingHint(t('added_missing_hint', { count: formatQuantity(count) }));
+    triggerTabFeedback('shopping', count);
     flashAddMissingButton();
     renderCurrentSuggestions();
   });
@@ -2623,10 +2771,6 @@ function renderHome() {
   });
 
   renderDatePicker();
-  renderIngredientMultiPicker(addIngredientPicker);
-  renderIngredientMultiPicker(addShoppingPicker);
-  renderFridgeNow();
-  renderShoppingList();
   const initialSlots = getSlotsForSelectedDate();
   const initialDecided = getDecidedSetForSelectedDate();
   const initialVisible = isRecommendationVisibleForDate();
@@ -2643,9 +2787,6 @@ function renderHome() {
     setSelectedDishIdForDate(null);
     renderRecommendation([]);
   }
-  fridgeDetails.hidden = true;
-  shoppingDetails.hidden = true;
-  syncSectionIcons();
 }
 
 loadState();
