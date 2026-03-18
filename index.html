@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20260318b" />
+    <link rel="stylesheet" href="./styles.css?v=20260318d" />
   </head>
   <body>
     <main class="app-shell">
@@ -40,7 +40,7 @@
           </div>
         </div>
         <p class="step">Step 1 of 2</p>
-        <h2>🥘 Home Dish Library</h2>
+        <h2>🏠 Home Recipe</h2>
         <div class="card dish-library-card">
           <ul id="dish-list" class="list checklist"></ul>
           <div class="dish-add-footer">
@@ -52,13 +52,13 @@
           <div class="dish-builder-grid">
             <input id="dish-name-input" class="text-input" type="text" placeholder="Dish name" />
             <div class="dish-ingredient-add-row">
-              <div id="dish-ingredient-picker" class="ingredient-multi-list"></div>
-              <button data-action="add-dish-ingredient" class="btn btn-ghost btn-mini" type="button">Add</button>
+              <div id="dish-ingredient-picker" class="ingredient-multi-list" hidden></div>
+              <button data-action="add-dish-ingredient" class="btn btn-secondary btn-mini" type="button">Add Ingredients</button>
             </div>
             <ul id="dish-ingredient-list" class="list checklist"></ul>
           </div>
           <div class="dish-builder-actions">
-            <button data-action="save-dish" class="btn btn-secondary btn-mini" type="button">Save dish</button>
+            <button data-action="save-dish" class="btn btn-secondary btn-mini" type="button">Save Dish</button>
             <button data-action="cancel-dish" class="btn btn-ghost btn-mini" type="button">Cancel</button>
           </div>
         </div>
@@ -82,8 +82,7 @@
           <div class="scan-card">
             <div class="scan-actions">
               <input id="fridge-photo-input" class="visually-hidden-file" type="file" accept="image/*" />
-              <label for="fridge-photo-input" data-action="pick-fridge-photo" class="btn btn-ghost btn-mini file-trigger" role="button" tabindex="0">Upload fridge photo</label>
-              <button data-action="scan-fridge-photo" class="btn btn-secondary btn-mini" type="button" disabled>Scan</button>
+              <button data-action="pick-fridge-photo" class="btn btn-ghost btn-mini" type="button">Scan</button>
             </div>
             <p id="scan-status" class="support scan-status" hidden></p>
             <ul id="scan-detected-list" class="list checklist" hidden></ul>
@@ -113,7 +112,7 @@
             <img class="top-brand-icon" src="./assets/moms-fridge-top-icon-cutout.png" alt="Fridge icon" />
           </div>
         </div>
-        <h2 id="home-title"><span class="title-emoji-icon" aria-hidden="true">🍳</span> What to cook</h2>
+        <h2 id="home-title"><span class="title-emoji-icon" aria-hidden="true">🍳</span> Plan to Cook</h2>
         <div class="recommend-settings">
           <label for="recommendation-count">Number of dishes for the day</label>
           <select id="recommendation-count" class="input-select compact-select">
@@ -168,6 +167,6 @@
     </template>
 
     <script src="https://unpkg.com/heic2any/dist/heic2any.min.js"></script>
-    <script type="module" src="./app.js?v=20260318b"></script>
+    <script type="module" src="./app.js?v=20260318d"></script>
   </body>
 </html>
