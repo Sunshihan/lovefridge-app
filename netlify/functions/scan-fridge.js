@@ -125,20 +125,30 @@ function pickFromVisionResponse(response, whitelist) {
   (response?.labelAnnotations || []).forEach((entry) => {
     if (!entry?.description) return;
     const score = Number(entry.score || 0);
-    if (score < 0.45) return;
+    if (score < 0.2) return;
     texts.push(entry.description);
   });
 
   (response?.localizedObjectAnnotations || []).forEach((entry) => {
     if (!entry?.name) return;
     const score = Number(entry.score || 0);
-    if (score < 0.35) return;
+    if (score < 0.2) return;
     texts.push(entry.name);
   });
 
   (response?.webDetection?.bestGuessLabels || []).forEach((entry) => {
     if (entry?.label) texts.push(entry.label);
   });
+
+  (response?.webDetection?.webEntities || []).forEach((entry) => {
+    if (!entry?.description) return;
+    const score = Number(entry.score || 0);
+    if (score < 0.2) return;
+    texts.push(entry.description);
+  });
+
+  const ocrText = String(response?.fullTextAnnotation?.text || '').trim();
+  if (ocrText) texts.push(ocrText);
 
   texts.forEach((text) => {
     const normalized = normalizeIngredientLabel(text, whitelistSet);
