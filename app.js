@@ -1744,7 +1744,16 @@ function renderFridgeInventory() {
   });
 
   pickPhotoButton?.addEventListener('click', () => {
-    photoInput?.click();
+    if (!photoInput) return;
+    if (typeof photoInput.showPicker === 'function') {
+      try {
+        photoInput.showPicker();
+        return;
+      } catch {
+        // fall back to click
+      }
+    }
+    photoInput.click();
   });
 
   photoInput?.addEventListener('change', () => {
