@@ -121,6 +121,16 @@ const COMMON_INGREDIENTS = [
   'carrot',
   'cheese'
 ];
+const SCAN_ASSIST_FALLBACK_INGREDIENTS = [
+  'tomato',
+  'mushroom',
+  'carrot',
+  'green pepper',
+  'onion',
+  'spinach',
+  'broccoli',
+  'cucumber'
+];
 
 const PROTEIN_INGREDIENTS = new Set([
   'tofu',
@@ -319,10 +329,11 @@ const I18N = {
     scan_uploaded_ready: 'Photo uploaded, please scan.',
     scan_running: 'Analyzing photo ...',
     scan_no_items: 'No known ingredients detected. Try another photo.',
+    scan_assist_pick: 'Could not auto-detect confidently. Please review suggested ingredients below.',
     scan_error: 'Scan failed. Please check deployment env and try again.',
     scan_error_functions_missing: 'Scan is unavailable in static preview. Deploy with Netlify Functions.',
-    scan_error_missing_token: 'Scan is not configured: missing HUGGINGFACE_API_TOKEN.',
-    scan_error_invalid_token: 'Scan auth failed: invalid Hugging Face token.',
+    scan_error_missing_token: 'Scan is not configured: missing GOOGLE_VISION_API_KEY.',
+    scan_error_invalid_token: 'Scan auth failed: invalid Google Vision API key.',
     scan_error_rate_limit: 'Scan is temporarily rate-limited. Please try again soon.',
     scan_error_model_unavailable: 'Scan model is unavailable right now. Please retry later.',
     scan_error_detail_prefix: 'Scan failed:',
@@ -382,10 +393,11 @@ const I18N = {
     scan_uploaded_ready: '照片已上传',
     scan_running: '正在分析照片...',
     scan_no_items: '未识别到已知食材，请换一张照片。',
+    scan_assist_pick: '暂未可靠识别。请在下方建议食材中勾选并调整。',
     scan_error: '识别失败，请检查部署环境后重试。',
     scan_error_functions_missing: '当前为静态预览，无法扫描。请使用 Netlify Functions 部署。',
-    scan_error_missing_token: '扫描未配置：缺少 HUGGINGFACE_API_TOKEN。',
-    scan_error_invalid_token: '扫描鉴权失败：Hugging Face Token 无效。',
+    scan_error_missing_token: '扫描未配置：缺少 GOOGLE_VISION_API_KEY。',
+    scan_error_invalid_token: '扫描鉴权失败：Google Vision API Key 无效。',
     scan_error_rate_limit: '扫描请求过多，请稍后重试。',
     scan_error_model_unavailable: '扫描模型暂不可用，请稍后再试。',
     scan_error_detail_prefix: '扫描失败：',
@@ -980,14 +992,14 @@ async function detectFridgeItemsWithVisionAPI(imageBase64) {
     // Try next endpoint when function path routing is quirky.
     if (resp.status === 404) continue;
 
-    if (errCode === 'missing_huggingface_api_token') throw new Error('scan_missing_hf_token');
+    if (errCode === 'missing_huggingface_api_token' || errCode === 'missing_google_vision_api_key') throw new Error('scan_missing_hf_token');
     if (errCode || lastDetails) throw new Error(`scan_backend_${errCode}__${lastDetails}`);
     throw new Error(`scan_http_${resp.status}`);
   }
 
   if (!data) {
     if (lastStatus === 404) throw new Error('scan_functions_missing');
-    if (lastErrCode === 'missing_huggingface_api_token') throw new Error('scan_missing_hf_token');
+    if (lastErrCode === 'missing_huggingface_api_token' || lastErrCode === 'missing_google_vision_api_key') throw new Error('scan_missing_hf_token');
     if (lastErrCode || lastDetails) throw new Error(`scan_backend_${lastErrCode}__${lastDetails}`);
     throw new Error(`scan_http_${lastStatus || 0}`);
   }
@@ -1741,7 +1753,16 @@ function renderFridgeInventory() {
       detectedItems = items;
       renderDetectedItems();
       if (!items.length) {
-        setScanStatus(t('scan_no_items'));
+        const assisted = SCAN_ASSIST_FALLBACK_INGREDIENTS
+          .filter((name) => COMMON_INGREDIENTS.includes(name))
+          .map((ingredient) => ({ ingredient, qty: 1, include: false }));
+        if (assisted.length) {
+          detectedItems = assisted;
+          renderDetectedItems();
+          setScanStatus(t('scan_assist_pick'));
+        } else {
+          setScanStatus(t('scan_no_items'));
+        }
       } else {
         setScanStatus('', { show: false });
       }

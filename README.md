@@ -14,16 +14,15 @@ Open:
 
 - http://localhost:4173
 
-## Deployed Fridge Scan (Hugging Face, open-source model)
+## Deployed Fridge Scan (Google Vision API)
 
 Photo scan now uses a Netlify serverless function:
 
 - `/.netlify/functions/scan-fridge`
 
-Set these Netlify environment variables:
+Set this Netlify environment variable:
 
-- `HUGGINGFACE_API_TOKEN` (required)
-- `HF_VISION_MODEL` (optional, default: `Qwen/Qwen2.5-VL-3B-Instruct`)
+- `GOOGLE_VISION_API_KEY` (required)
 
 Notes:
 
