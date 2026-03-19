@@ -291,7 +291,7 @@ const I18N = {
     step_2_of_2: 'Step 2 of 2',
     home_dish_library: '🏠 Home Recipe',
     fridge_inventory_title: 'Fridge Inventory',
-    what_to_cook_title: '🍳 Plan to Cook',
+    what_to_cook_title: '🥘 Plan to Cook',
     number_of_dishes: 'Number of dishes for the day',
     inspire_me: 'Inspire me',
     suggest_another: 'Suggest another',
@@ -366,7 +366,7 @@ const I18N = {
     step_2_of_2: '第 2 步（共 2 步）',
     home_dish_library: '🏠 家常食谱',
     fridge_inventory_title: '冰箱库存',
-    what_to_cook_title: '🍳 做饭计划',
+    what_to_cook_title: '🥘 做饭计划',
     number_of_dishes: '今天做菜数量',
     inspire_me: '给我灵感',
     suggest_another: '换一组',
@@ -745,7 +745,7 @@ function localizeStaticText(templateId) {
 
   if (templateId === 'dishes-template') {
     const title = screen.querySelector('h2');
-    if (title) title.textContent = t('home_dish_library');
+    if (title) title.innerHTML = `<span class="title-emoji-icon" aria-hidden="true">📖</span> ${t('home_dish_library').replace(/^🏠\s*/, '')}`;
     const addBtn = screen.querySelector('[data-action="toggle-dish-builder"]');
     if (addBtn) addBtn.textContent = t('add');
     const builderTitle = screen.querySelector('#dish-builder h3');
@@ -773,7 +773,7 @@ function localizeStaticText(templateId) {
 
   if (templateId === 'home-template') {
     const homeTitle = screen.querySelector('#home-title');
-    if (homeTitle) homeTitle.innerHTML = `<span class="title-emoji-icon" aria-hidden="true">🍳</span> ${t('what_to_cook_title').replace(/^🍳\s*/, '')}`;
+    if (homeTitle) homeTitle.innerHTML = `<span class="title-emoji-icon" aria-hidden="true">🥘</span> ${t('what_to_cook_title').replace(/^🥘\s*/, '')}`;
     const label = screen.querySelector('label[for="recommendation-count"]');
     if (label) label.textContent = t('number_of_dishes');
     const recBtn = screen.querySelector('[data-action="recommend"]');
@@ -889,9 +889,9 @@ function injectTabBar(activeTab) {
   const nav = document.createElement('nav');
   nav.className = 'tab-bar';
   const tabs = [
-    { id: 'recipe', label: t('recipe_tab'), icon: '🏠' },
+    { id: 'recipe', label: t('recipe_tab'), icon: '📖' },
     { id: 'inventory', label: t('inventory_tab'), icon: 'fridge' },
-    { id: 'plan', label: t('plan_tab'), icon: '🍳' },
+    { id: 'plan', label: t('plan_tab'), icon: '🥘' },
     { id: 'shopping', label: t('shopping_tab'), icon: '🛍️' }
   ];
   const firstIncomplete = getFirstIncompleteTab();
@@ -917,6 +917,11 @@ function injectTabBar(activeTab) {
       icon.textContent = tab.icon;
       button.appendChild(icon);
     }
+
+    const label = document.createElement('span');
+    label.className = 'tab-link-label';
+    label.textContent = tab.label;
+    button.appendChild(label);
 
     const locked = !isSetupComplete() && (
       (tab.id === 'inventory' && !isRecipeSetupComplete()) ||
