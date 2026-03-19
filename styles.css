@@ -209,8 +209,8 @@ h3 {
 
 .hero h1,
 h2 {
-  font-size: clamp(1.8rem, 3.5vw, 2.25rem);
-  margin-bottom: 1.5rem;
+  font-size: clamp(1.65rem, 3.2vw, 2.05rem);
+  margin-bottom: 1.3rem;
 }
 
 .hero {
@@ -270,7 +270,7 @@ h3 {
 .eyebrow,
 .step {
   text-transform: uppercase;
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   letter-spacing: 0.11em;
   font-weight: 700;
   color: #8a6412;
@@ -281,6 +281,7 @@ h3 {
   color: var(--muted);
   margin-top: 0;
   margin-bottom: 1.6rem;
+  font-size: 0.92rem;
   line-height: 1.5;
 }
 
@@ -406,7 +407,7 @@ h3 {
   border: 0;
   border-radius: 999px;
   font-weight: 700;
-  font-size: 0.98rem;
+  font-size: 0.9rem;
   padding: 0.9rem 1.15rem;
   cursor: pointer;
   box-shadow: 0 7px 16px rgba(76, 58, 21, 0.12);
@@ -509,7 +510,7 @@ h3 {
 }
 
 .recommend-settings label {
-  font-size: 0.9rem;
+  font-size: 0.84rem;
 }
 
 .compact-select {
@@ -818,7 +819,7 @@ h3 {
 
 .ingredient-pick-name {
   min-width: 0;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -889,6 +890,7 @@ h3 {
   background: #fff;
   color: var(--ink);
   font: inherit;
+  font-size: 0.92rem;
 }
 
 .qty-input {
@@ -936,7 +938,7 @@ h3 {
 .dish-row-subtitle {
   margin-top: 0.25rem;
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   line-height: 1.35;
 }
 
