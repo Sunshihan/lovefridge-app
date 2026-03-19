@@ -1796,9 +1796,10 @@ function renderShoppingPage() {
       return;
     }
     const selections = getIngredientMultiSelection(shoppingPicker);
-    if (!selections.length) return;
-    upsertShoppingItems(selections.map(({ ingredient, qty }) => ({ ingredient_name: ingredient, qty })));
-    renderShoppingList();
+    if (selections.length) {
+      upsertShoppingItems(selections.map(({ ingredient, qty }) => ({ ingredient_name: ingredient, qty })));
+      renderShoppingList();
+    }
     clearIngredientMultiSelection(shoppingPicker);
     shoppingPickerWrap.hidden = true;
     updateShoppingAddButton();
@@ -2226,11 +2227,11 @@ function renderFridgeInventory() {
       return;
     }
     const selections = getIngredientMultiSelection(addIngredientPicker);
-    if (!selections.length) return;
-    selections.forEach(({ ingredient, qty }) => addToFridge(ingredient, qty));
-
-    saveState();
-    renderCurrentInventory();
+    if (selections.length) {
+      selections.forEach(({ ingredient, qty }) => addToFridge(ingredient, qty));
+      saveState();
+      renderCurrentInventory();
+    }
     clearIngredientMultiSelection(addIngredientPicker);
     ingredientPickerWrap.hidden = true;
     updateInventoryAddButton();
