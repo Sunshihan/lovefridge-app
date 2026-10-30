@@ -1,0 +1,18 @@
+runtime: nodejs24
+instance_class: F1
+
+automatic_scaling:
+  min_instances: 0
+  max_instances: 2
+
+vpc_access_connector:
+  name: projects/db-group3-512622/locations/us-west1/connectors/lovefridge-vpc
+  egress_setting: private-ranges-only
+
+env_variables:
+  DB_HOST: "10.138.0.2"
+  DB_PORT: "3306"
+  DB_NAME: "lovefridge"
+  DB_USER: "lovefridge_app"
+  DB_PASSWORD_SECRET: "lovefridge-vm-db-password"
+  DB_POOL_SIZE: "5"
