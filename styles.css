@@ -806,6 +806,26 @@ h3 {
   gap: 0.28rem;
 }
 
+.ingredient-create-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.15rem;
+  border-bottom: 1px solid #eee3d6;
+}
+
+.ingredient-name-input {
+  min-width: 0;
+  min-height: 34px;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.82rem;
+}
+
+.ingredient-create-row .btn {
+  white-space: nowrap;
+}
+
 .ingredient-pick-row {
   display: grid;
   grid-template-columns: auto 1fr 72px;

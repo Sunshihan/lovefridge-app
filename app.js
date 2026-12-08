@@ -203,40 +203,6 @@ const DISH_ZH = {
   'Egg Fried Rice': '蛋炒饭'
 };
 
-const INGREDIENT_ICONS = {
-  egg: '🥚',
-  chicken: '🍗',
-  rice: '🍚',
-  spinach: '🥬',
-  tomato: '🍅',
-  milk: '🥛',
-  onion: '🧅',
-  beef: '🥩',
-  pasta: '🍝',
-  garlic: '🧄',
-  broccoli: '🥦',
-  'green pepper': '🫑',
-  mushroom: '🍄',
-  potato: '🥔',
-  eggplant: '🍆',
-  'napa cabbage': '🥬',
-  tofu: '🧈',
-  'pork ribs': '🍖',
-  'green beans': '🫛',
-  'ground pork': '🥩',
-  pork: '🐖',
-  fish: '🐟',
-  'chicken wings': '🍗',
-  'bok choy': '🥬',
-  cucumber: '🥒',
-  ginger: '🫚',
-  'green onion': '🧅',
-  lamb: '🐑',
-  'beef brisket': '🥩',
-  carrot: '🥕',
-  cheese: '🧀'
-};
-
 const INGREDIENT_ZH = {
   egg: '鸡蛋',
   chicken: '鸡肉',
@@ -433,6 +399,7 @@ const I18N = {
 const state = {
   selectedDishIds: new Set(),
   customDishes: [],
+  customIngredients: [],
   fridgeInventory: new Map(),
   ingredientFirstAdded: {},
   shoppingItems: new Map(),
@@ -606,6 +573,7 @@ function serializeState() {
     catalogDishes: DISH_CATALOG,
     selectedDishIds: [...state.selectedDishIds],
     customDishes: state.customDishes,
+    customIngredients: state.customIngredients,
     fridgeInventory: Object.fromEntries(state.fridgeInventory.entries()),
     ingredientFirstAdded: state.ingredientFirstAdded,
     shoppingItems: [...state.shoppingItems.values()],
@@ -678,6 +646,18 @@ function hydrateState(data) {
               : undefined
         }))
     : [];
+
+  const discoveredCustomIngredients = [
+    ...(Array.isArray(data.customIngredients) ? data.customIngredients : []),
+    ...state.customDishes.flatMap((dish) => dish.ingredients || []),
+    ...Object.keys(data.fridgeInventory && typeof data.fridgeInventory === 'object' ? data.fridgeInventory : {}),
+    ...(Array.isArray(data.shoppingItems) ? data.shoppingItems.map((item) => item?.ingredient_name) : [])
+  ];
+  state.customIngredients = [...new Set(
+    discoveredCustomIngredients
+      .map((ingredient) => normalizeIngredient(ingredient))
+      .filter((ingredient) => ingredient && !COMMON_INGREDIENTS.includes(ingredient))
+  )].sort((a, b) => a.localeCompare(b));
 
   state.fridgeInventory = new Map();
   const fridgeRaw = data.fridgeInventory && typeof data.fridgeInventory === 'object' ? data.fridgeInventory : {};
@@ -1175,10 +1155,58 @@ function formatQuantity(value) {
 
 const QTY_OPTIONS = ['1/4', '1', '2', '3', '4', '5', '6'];
 
+function getIngredientCatalog() {
+  return [...new Set([...COMMON_INGREDIENTS, ...state.customIngredients])]
+    .sort((a, b) => ingredientLabel(a).localeCompare(ingredientLabel(b), currentLocale()));
+}
+
 function renderIngredientMultiPicker(container) {
   if (!container) return;
   container.replaceChildren();
-  COMMON_INGREDIENTS.forEach((ingredient) => {
+
+  const createRow = document.createElement('div');
+  createRow.className = 'ingredient-create-row';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'text-input ingredient-name-input';
+  input.placeholder = state.language === 'zh' ? '新食材名称' : 'New ingredient name';
+  input.maxLength = 100;
+  const addButton = document.createElement('button');
+  addButton.type = 'button';
+  addButton.className = 'btn btn-secondary btn-mini';
+  addButton.textContent = state.language === 'zh' ? '添加食材' : 'Add ingredient';
+  createRow.append(input, addButton);
+  container.appendChild(createRow);
+
+  function addCustomIngredient() {
+    const ingredient = normalizeIngredient(input.value);
+    if (!ingredient) return;
+    const selections = new Map(getIngredientMultiSelection(container).map((item) => [item.ingredient, item.qty]));
+    if (!COMMON_INGREDIENTS.includes(ingredient) && !state.customIngredients.includes(ingredient)) {
+      state.customIngredients.push(ingredient);
+      state.customIngredients.sort((a, b) => a.localeCompare(b));
+    }
+    selections.set(ingredient, selections.get(ingredient) || 1);
+    saveState();
+    renderIngredientMultiPicker(container);
+    container.querySelectorAll('.ingredient-pick-row').forEach((row) => {
+      const check = row.querySelector('.ingredient-pick-check');
+      const qty = row.querySelector('.ingredient-pick-qty');
+      if (!selections.has(check?.value)) return;
+      check.checked = true;
+      qty.disabled = false;
+      qty.value = formatQuantity(selections.get(check.value));
+    });
+  }
+
+  addButton.addEventListener('click', addCustomIngredient);
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    addCustomIngredient();
+  });
+
+  getIngredientCatalog().forEach((ingredient) => {
     const row = document.createElement('label');
     row.className = 'ingredient-pick-row';
 
@@ -1341,7 +1369,7 @@ function extractJsonObject(text) {
 async function detectFridgeItemsWithVisionAPI(imageBase64) {
   const payloadBody = JSON.stringify({
     imageBase64,
-    ingredients: COMMON_INGREDIENTS
+    ingredients: getIngredientCatalog()
   });
   const endpoints = ['/.netlify/functions/scan-fridge'];
   if (window?.location?.origin) {
@@ -1402,7 +1430,7 @@ async function detectFridgeItemsWithVisionAPI(imageBase64) {
             ? (item.ingredient || item.name || item.item || item.label || '')
             : '');
     const ingredient = normalizeIngredient(String(ingredientRaw || '').trim().toLowerCase());
-    if (!ingredient || !COMMON_INGREDIENTS.includes(ingredient)) return;
+    if (!ingredient || !getIngredientCatalog().includes(ingredient)) return;
     picked.add(ingredient);
   });
 
@@ -1412,9 +1440,7 @@ async function detectFridgeItemsWithVisionAPI(imageBase64) {
 }
 
 function ingredientLabel(name) {
-  const icon = INGREDIENT_ICONS[name] || '🥣';
-  const displayName = state.language === 'zh' ? INGREDIENT_ZH[name] || name : name;
-  return `${icon} ${displayName}`;
+  return state.language === 'zh' ? INGREDIENT_ZH[name] || name : name;
 }
 
 function dishLabel(name) {
@@ -2408,7 +2434,7 @@ function renderFridgeInventory() {
       renderDetectedItems();
       if (!items.length) {
         const assisted = SCAN_ASSIST_FALLBACK_INGREDIENTS
-          .filter((name) => COMMON_INGREDIENTS.includes(name))
+          .filter((name) => getIngredientCatalog().includes(name))
           .map((ingredient) => ({ ingredient, qty: 1, include: false }));
         if (assisted.length) {
           detectedItems = assisted;

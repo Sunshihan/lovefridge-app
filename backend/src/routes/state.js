@@ -34,6 +34,8 @@ async function syncRelationalState(connection, userId, state) {
   const shopping = Array.isArray(state.shoppingItems) ? state.shoppingItems : [];
 
   const ingredients = new Set(Object.keys(fridge));
+  (Array.isArray(state.customIngredients) ? state.customIngredients : [])
+    .forEach((name) => ingredients.add(name));
   dishes.forEach((dish) => Object.keys(ingredientRequirements(dish)).forEach((name) => ingredients.add(name)));
   shopping.forEach((item) => { if (item?.ingredient_name) ingredients.add(item.ingredient_name); });
   for (const rawName of ingredients) {
