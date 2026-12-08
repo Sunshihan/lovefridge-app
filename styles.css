@@ -1396,3 +1396,67 @@ h3 {
     padding-inline: 0.15rem;
   }
 }
+/* Authenticated database-backed entry screen */
+.auth-page {
+  min-height: 78vh;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1.25rem;
+  padding: 1.5rem 0;
+}
+
+.auth-logo {
+  width: min(260px, 72vw);
+  height: auto;
+}
+
+.auth-card {
+  width: min(430px, 100%);
+  padding: 1.5rem;
+}
+
+.auth-card h1 {
+  margin-bottom: 0.35rem;
+}
+
+.auth-card form,
+.auth-card label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.auth-card form {
+  margin-top: 1.25rem;
+  gap: 1rem;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.auth-error {
+  min-height: 1.25rem;
+  margin: 0;
+  color: #a33d35;
+  font-weight: 600;
+}
+
+.account-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.account-name {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--ink-soft, #665f58);
+}

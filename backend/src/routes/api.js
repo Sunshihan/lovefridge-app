@@ -1,6 +1,9 @@
 'use strict';
 
 const express = require('express');
+const authRouter = require('./auth');
+const resourcesRouter = require('./resources');
+const stateRouter = require('./state');
 
 const router = express.Router();
 
@@ -17,8 +20,13 @@ router.get('/', (request, response) => {
       'meal-plans',
       'shopping-lists',
     ],
-    note: 'Resource endpoints will be connected to the relational database in the next backend phase.',
+    authentication: '/api/v1/auth',
+    appState: '/api/v1/state',
   });
 });
+
+router.use('/auth', authRouter);
+router.use('/state', stateRouter);
+router.use('/', resourcesRouter);
 
 module.exports = router;

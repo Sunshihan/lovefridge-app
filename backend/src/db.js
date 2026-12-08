@@ -1,26 +1,15 @@
 'use strict';
 
-const { SecretManagerServiceClient } = require('@google-cloud/secret-manager');
 const mysql = require('mysql2/promise');
+const { getSecret } = require('./secrets');
 
 let poolPromise;
 
 async function getDatabasePassword() {
-  if (process.env.DB_PASSWORD) {
-    return process.env.DB_PASSWORD;
-  }
-
-  const secretId = process.env.DB_PASSWORD_SECRET;
-  const projectId = process.env.GOOGLE_CLOUD_PROJECT;
-  if (!secretId || !projectId) {
-    throw new Error('Set DB_PASSWORD locally or DB_PASSWORD_SECRET in Google Cloud.');
-  }
-
-  const client = new SecretManagerServiceClient();
-  const [version] = await client.accessSecretVersion({
-    name: `projects/${projectId}/secrets/${secretId}/versions/latest`,
+  return getSecret({
+    environmentName: 'DB_PASSWORD',
+    secretNameEnvironment: 'DB_PASSWORD_SECRET',
   });
-  return version.payload.data.toString('utf8');
 }
 
 function requiredEnvironment(name) {

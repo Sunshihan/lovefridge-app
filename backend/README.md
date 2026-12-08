@@ -21,6 +21,10 @@ Then visit:
 - `http://localhost:8080/api/health/database` (after MySQL is configured)
 - `http://localhost:8080/api/v1`
 
+The frontend is configured to use the deployed API. For a local full-stack
+test, change the `lovefridge-api-base` meta tag in the root `index.html` to
+`http://localhost:8080/api/v1`.
+
 Run the automated checks with `npm test`.
 
 ## Configure the frontend origin
@@ -43,6 +47,7 @@ Required values are:
 - `DB_NAME`
 - `DB_USER`
 - `DB_PASSWORD`
+- `JWT_SECRET` (at least 32 random bytes for local development)
 
 For local development, authenticate Application Default Credentials:
 
@@ -63,6 +68,24 @@ gcloud secrets add-iam-policy-binding lovefridge-vm-db-password \
 Locally, use `DB_PASSWORD`. In App Engine, `app.yaml` uses
 `DB_PASSWORD_SECRET=lovefridge-vm-db-password`, and the service loads the latest
 version from Google Secret Manager. Never commit `.env` or a real password.
+
+Create a separate JWT signing secret and grant the same App Engine service
+account access:
+
+```bash
+openssl rand -base64 48 | gcloud secrets create lovefridge-jwt-secret \
+  --project=YOUR_PROJECT_ID --data-file=-
+gcloud secrets add-iam-policy-binding lovefridge-jwt-secret \
+  --project=YOUR_PROJECT_ID \
+  --member="serviceAccount:YOUR_PROJECT_ID@appspot.gserviceaccount.com" \
+  --role="roles/secretmanager.secretAccessor"
+```
+
+## Initialize the database
+
+The migration files are in `sql/` and contain no sample application data.
+Run them against MySQL 8 in numeric order. See `sql/README.md` for the exact
+commands.
 
 ## Deploy to App Engine
 
@@ -109,13 +132,24 @@ backend/
 ├── app.yaml              App Engine runtime and scaling configuration
 ├── server.js             HTTP process entry point
 ├── src/app.js            Express middleware and route registration
-├── src/routes/           Version and health routes
+├── src/routes/           Authentication, state, resource, and health routes
+├── sql/                  MySQL schema and reference-data migrations
 └── test/app.test.js      Server smoke tests
 ```
 
-## Next database step
+## API overview
 
-Add repository and service layers, then implement the resource routes listed by
-`GET /api/v1`. For the course schema, the household membership routes should
-enforce that only a member with the `household_admin` role can add or remove
-members from that household.
+- `POST /api/v1/auth/register` creates a user and initial household.
+- `POST /api/v1/auth/login` verifies a bcrypt password and returns an 8-hour JWT.
+- `GET /api/v1/auth/me` verifies the current session.
+- `GET|PUT /api/v1/state` loads and saves the frontend state. Saves run in a
+  transaction and synchronize normalized inventory, recipes, shopping items,
+  and meal plans.
+- `GET|POST|PATCH|DELETE /api/v1/inventory` exposes inventory operations.
+- `GET|POST /api/v1/recipes` exposes normalized recipes and requirements.
+- `GET /api/v1/queries/expiring-soon` and
+  `GET /api/v1/queries/cookable-recipes` implement course questions.
+
+Protected routes require `Authorization: Bearer <token>`. Household access is
+always derived from `HOUSEHOLD_MEMBER`; callers cannot read another household
+by changing an ID.

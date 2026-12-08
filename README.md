@@ -13,7 +13,7 @@ Required software:
 - **npm 9+**, included with supported Node.js releases.
 - **Netlify CLI 17+** for running the frontend and serverless backend together locally.
 - **Python 3.8+** only if you want to run the frontend without the scan backend.
-- A current browser with ES modules, `fetch`, `localStorage`, and modern CSS support. Current Chrome, Safari, Firefox, or Edge is recommended.
+- A current browser with ES modules, `fetch`, `sessionStorage`, and modern CSS support. Current Chrome, Safari, Firefox, or Edge is recommended.
 - A **Google Cloud project** with the Google Cloud Vision API enabled.
 - A **Google Vision API key**, exposed locally as `GOOGLE_VISION_API_KEY`.
 
@@ -119,6 +119,15 @@ Open [http://localhost:4173](http://localhost:4173). The rest of the app works l
 |---|---:|---|
 | `GOOGLE_VISION_API_KEY` | Yes, for scanning | Authenticates fridge-photo requests to Google Cloud Vision API. |
 
-## Data Storage
+## Data Storage and Authentication
 
-LoveFridge stores recipes, inventory, shopping items, setup progress, language preference, and date-specific meal plans in browser `localStorage`. No user account or external application database is required.
+LoveFridge uses the authenticated Express API in `backend/`. Passwords are
+hashed with bcrypt, successful login returns a short-lived signed JWT, and the
+browser keeps that token only for the current tab session. Recipes, inventory,
+shopping items, meal plans, setup progress, and preferences are stored in the
+Google Cloud MySQL database; the application no longer uses `localStorage` as
+its data model.
+
+The API writes the normalized course entities and also keeps a per-user JSON
+compatibility record for UI-only state such as recommendation history. See
+`backend/README.md` for database initialization and deployment instructions.

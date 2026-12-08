@@ -10,9 +10,12 @@ vpc_access_connector:
   egress_setting: private-ranges-only
 
 env_variables:
+  CORS_ORIGIN: "https://lovefridge.netlify.app"
   DB_HOST: "10.138.0.2"
   DB_PORT: "3306"
   DB_NAME: "lovefridge"
   DB_USER: "lovefridge_app"
   DB_PASSWORD_SECRET: "lovefridge-vm-db-password"
+  JWT_SECRET_NAME: "lovefridge-jwt-secret"
+  JWT_EXPIRES_IN: "8h"
   DB_POOL_SIZE: "5"

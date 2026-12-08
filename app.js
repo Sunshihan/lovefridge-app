@@ -271,7 +271,12 @@ const INGREDIENT_ZH = {
   cheese: '奶酪'
 };
 
-const APP_STATE_KEY = 'moms-fridge-state-v8';
+const API_BASE = document.querySelector('meta[name="lovefridge-api-base"]')?.content.replace(/\/$/, '') || '/api/v1';
+const AUTH_TOKEN_KEY = 'lovefridge-auth-token';
+let authToken = sessionStorage.getItem(AUTH_TOKEN_KEY) || '';
+let currentUser = null;
+let remoteStateReady = false;
+let remoteSaveTimer = null;
 
 const I18N = {
   en: {
@@ -573,6 +578,7 @@ function renderTemplate(id) {
   const template = document.getElementById(id);
   screen.replaceChildren(template.content.cloneNode(true));
   injectLanguageToggle();
+  injectAccountControls();
   localizeStaticText(id);
 }
 
@@ -597,6 +603,7 @@ function burstConfetti() {
 function serializeState() {
   return {
     schemaVersion: 4,
+    catalogDishes: DISH_CATALOG,
     selectedDishIds: [...state.selectedDishIds],
     customDishes: state.customDishes,
     fridgeInventory: Object.fromEntries(state.fridgeInventory.entries()),
@@ -622,8 +629,34 @@ function serializeState() {
   };
 }
 
+async function apiRequest(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  headers.set('Content-Type', 'application/json');
+  if (authToken) headers.set('Authorization', `Bearer ${authToken}`);
+  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const payload = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(payload?.error || 'The server could not complete this request.');
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
+}
+
 function saveState() {
-  localStorage.setItem(APP_STATE_KEY, JSON.stringify(serializeState()));
+  if (!authToken || !remoteStateReady) return;
+  clearTimeout(remoteSaveTimer);
+  remoteSaveTimer = setTimeout(async () => {
+    try {
+      await apiRequest('/state', {
+        method: 'PUT',
+        body: JSON.stringify({ state: serializeState() })
+      });
+    } catch (error) {
+      console.error('Could not save LoveFridge state:', error);
+      if (error.status === 401) showAuthGate('Your session expired. Please sign in again.');
+    }
+  }, 250);
 }
 
 function hydrateState(data) {
@@ -699,14 +732,112 @@ function hydrateState(data) {
     data.allSetCelebratedByDate && typeof data.allSetCelebratedByDate === 'object' ? data.allSetCelebratedByDate : {};
 }
 
-function loadState() {
-  const raw = localStorage.getItem(APP_STATE_KEY);
-  if (!raw) return;
-  try {
-    hydrateState(JSON.parse(raw));
-  } catch {
-    // ignore malformed state
-  }
+async function loadState() {
+  const payload = await apiRequest('/state');
+  if (payload?.state && Object.keys(payload.state).length) hydrateState(payload.state);
+  remoteStateReady = true;
+}
+
+function injectAccountControls() {
+  const topRow = screen.querySelector('.top-row');
+  if (!topRow || topRow.querySelector('.account-controls')) return;
+  const controls = document.createElement('div');
+  controls.className = 'account-controls';
+  const label = document.createElement('span');
+  label.className = 'account-name';
+  label.textContent = currentUser?.name || currentUser?.email || '';
+  const logout = document.createElement('button');
+  logout.type = 'button';
+  logout.className = 'btn btn-ghost btn-mini';
+  logout.textContent = 'Sign out';
+  logout.addEventListener('click', () => {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    authToken = '';
+    currentUser = null;
+    remoteStateReady = false;
+    showAuthGate();
+  });
+  controls.append(label, logout);
+  topRow.appendChild(controls);
+}
+
+function showAuthGate(message = '') {
+  remoteStateReady = false;
+  screen.innerHTML = `
+    <div class="auth-page">
+      <img class="auth-logo" src="./assets/landing-logo.png" alt="LoveFridge" />
+      <div class="card auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button class="btn btn-secondary auth-tab active" data-auth-mode="login" type="button">Sign in</button>
+          <button class="btn btn-ghost auth-tab" data-auth-mode="register" type="button">Create account</button>
+        </div>
+        <h1 id="auth-title">Welcome back</h1>
+        <p class="support">Your recipes, inventory, and plans are stored securely in LoveFridge.</p>
+        <form id="auth-form">
+          <label id="auth-name-wrap" hidden>Name
+            <input class="text-input" name="name" autocomplete="name" minlength="2" />
+          </label>
+          <label>Email
+            <input class="text-input" name="email" type="email" autocomplete="email" required />
+          </label>
+          <label>Password
+            <input class="text-input" name="password" type="password" autocomplete="current-password" minlength="10" required />
+          </label>
+          <p id="auth-error" class="auth-error" role="alert">${message}</p>
+          <button id="auth-submit" class="btn btn-primary" type="submit">Sign in</button>
+        </form>
+      </div>
+    </div>`;
+
+  let mode = 'login';
+  const form = screen.querySelector('#auth-form');
+  const error = screen.querySelector('#auth-error');
+  const nameWrap = screen.querySelector('#auth-name-wrap');
+  const title = screen.querySelector('#auth-title');
+  const submit = screen.querySelector('#auth-submit');
+
+  screen.querySelectorAll('[data-auth-mode]').forEach((button) => {
+    button.addEventListener('click', () => {
+      mode = button.dataset.authMode;
+      screen.querySelectorAll('[data-auth-mode]').forEach((tab) => {
+        tab.classList.toggle('active', tab === button);
+        tab.classList.toggle('btn-secondary', tab === button);
+        tab.classList.toggle('btn-ghost', tab !== button);
+      });
+      const registering = mode === 'register';
+      nameWrap.hidden = !registering;
+      form.elements.name.required = registering;
+      form.elements.password.autocomplete = registering ? 'new-password' : 'current-password';
+      title.textContent = registering ? 'Create your LoveFridge' : 'Welcome back';
+      submit.textContent = registering ? 'Create account' : 'Sign in';
+      error.textContent = '';
+    });
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    error.textContent = '';
+    const body = {
+      email: form.elements.email.value,
+      password: form.elements.password.value
+    };
+    if (mode === 'register') body.name = form.elements.name.value;
+    try {
+      const payload = await apiRequest(`/auth/${mode}`, { method: 'POST', body: JSON.stringify(body) });
+      authToken = payload.token;
+      currentUser = payload.user;
+      sessionStorage.setItem(AUTH_TOKEN_KEY, authToken);
+      await loadState();
+      document.documentElement.lang = state.language;
+      applyDayRollover();
+      navigateTo(renderPromise, { pushHistory: false });
+    } catch (requestError) {
+      error.textContent = requestError.message;
+    } finally {
+      submit.disabled = false;
+    }
+  });
 }
 
 function injectLanguageToggle() {
@@ -2871,8 +3002,23 @@ function renderHome() {
   }
 }
 
-loadState();
-document.documentElement.lang = state.language;
-applyDayRollover();
+async function initializeApp() {
+  if (!authToken) {
+    showAuthGate();
+    return;
+  }
+  try {
+    const identity = await apiRequest('/auth/me');
+    currentUser = identity.user;
+    await loadState();
+    document.documentElement.lang = state.language;
+    applyDayRollover();
+    navigateTo(renderPromise, { pushHistory: false });
+  } catch (_error) {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    authToken = '';
+    showAuthGate('Please sign in to continue.');
+  }
+}
 
-navigateTo(renderPromise, { pushHistory: false });
+initializeApp();
